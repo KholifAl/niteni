@@ -117,7 +117,7 @@ fun InteractiveDonutChartSection(
                             val dx = tapOffset.x - centerX
                             val dy = tapOffset.y - centerY
                             val dist = hypot(dx, dy)
-                            val outerRadius = size.minDimension / 2f
+                            val outerRadius = minOf(size.width, size.height).toFloat() / 2f
                             val innerRadius = outerRadius * 0.45f
 
                             if (dist < innerRadius || dist > outerRadius) {
