@@ -301,8 +301,7 @@ class NiteniViewModel(
             initialValue = AnalyticsUiState(
                 selectedMonth = YearMonth.now(),
                 monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now()),
-                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode,
-                showQuickActions = userPreferences.preferences.value.showQuickActions
+                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode
             )
         )
 
@@ -334,7 +333,6 @@ class NiteniViewModel(
                 percentageOfMonthType = pct,
                 groupedTransactions = groupTransactionsByDate(categoryTx, today),
                 isPrivacyMode = prefs.isPrivacyMode,
-                showQuickActions = prefs.showQuickActions,
                 isLoading = false
             )
         }

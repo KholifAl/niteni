@@ -454,11 +454,6 @@ fun NiteniAppRoot(
     }
 
     fun disconnectGoogleDrive() {
-        val email = userPreferences.connectedDriveEmail
-        if (!email.isNullOrBlank()) {
-            val revokeRequest = GoogleDriveAuthHelper.buildRevokeAccessRequest(email)
-            Identity.getAuthorizationClient(context).revokeAccess(revokeRequest)
-        }
         viewModel.updateConnectedDriveAccount(null, null)
         driveAccessToken = null
         driveBackups = emptyList()
