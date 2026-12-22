@@ -63,6 +63,7 @@ import com.niteni.app.ui.theme.NiteniIncomeSoft
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
+import com.niteni.app.ui.theme.NiteniMaroon
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.AutocompleteSuggestion
@@ -299,7 +300,7 @@ fun AddTransactionBottomSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NiteniInk,
+                    focusedBorderColor = NiteniMaroon,
                     unfocusedBorderColor = NiteniBorder
                 )
             )
@@ -374,7 +375,7 @@ fun AddTransactionBottomSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NiteniInk,
+                    focusedBorderColor = NiteniMaroon,
                     unfocusedBorderColor = NiteniBorder
                 )
             )
@@ -401,10 +402,10 @@ fun AddTransactionBottomSheet(
                         val swatch = CategoryCatalog.resolveColorSwatch(cat.colorHex)
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) NiteniInk else swatch.backgroundColor.copy(alpha = 0.65f),
+                            color = if (isSelected) NiteniMaroon else swatch.backgroundColor.copy(alpha = 0.65f),
                             border = BorderStroke(
                                 width = 1.dp,
-                                color = if (isSelected) NiteniInk else NiteniBorder
+                                color = if (isSelected) NiteniMaroon else NiteniBorder
                             ),
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -489,7 +490,7 @@ fun AddTransactionBottomSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NiteniInk,
+                    focusedBorderColor = NiteniMaroon,
                     unfocusedBorderColor = NiteniBorder
                 )
             )
@@ -517,8 +518,8 @@ fun AddTransactionBottomSheet(
                     .height(52.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = NiteniInk,
-                    contentColor = NiteniCanvas,
+                    containerColor = NiteniMaroon,
+                    contentColor = Color.White,
                     disabledContainerColor = NiteniSurfaceSubtle,
                     disabledContentColor = NiteniInkMuted
                 )
@@ -526,7 +527,7 @@ fun AddTransactionBottomSheet(
                 Text(
                     text = if (isEditing) "Simpan Perubahan" else "Simpan Transaksi",
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (amountValue > 0L) NiteniCanvas else NiteniInkMuted
+                    color = if (amountValue > 0L) Color.White else NiteniInkMuted
                 )
             }
         }

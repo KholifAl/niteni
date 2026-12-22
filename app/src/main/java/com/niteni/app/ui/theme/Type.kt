@@ -2,52 +2,62 @@ package com.niteni.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.niteni.app.R
 
-val NiteniSerifFamily = FontFamily.Serif
-val NiteniSansFamily = FontFamily.SansSerif
+val PlusJakartaSansFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold)
+)
+
+val NiteniSansFamily = PlusJakartaSansFamily
 
 val NiteniTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = NiteniSerifFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 30.sp,
         lineHeight = 36.sp,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-0.6).sp,
+        fontFeatureSettings = "tnum"
     ),
     headlineLarge = TextStyle(
-        fontFamily = NiteniSerifFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp
+        letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = NiteniSerifFamily,
-        fontWeight = FontWeight.Medium,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.4).sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = NiteniSerifFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
-        letterSpacing = (-0.2).sp
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = NiteniSansFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.2).sp,
         fontFeatureSettings = "tnum"
     ),
     titleMedium = TextStyle(
-        fontFamily = NiteniSansFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 21.sp,
@@ -55,51 +65,51 @@ val NiteniTypography = Typography(
         fontFeatureSettings = "tnum"
     ),
     titleSmall = TextStyle(
-        fontFamily = NiteniSansFamily,
-        fontWeight = FontWeight.Medium,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontFeatureSettings = "tnum"
     ),
     bodyLarge = TextStyle(
-        fontFamily = NiteniSansFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = NiteniSansFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 19.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = NiteniSansFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = NiteniSansFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontFeatureSettings = "tnum"
     ),
     labelMedium = TextStyle(
-        fontFamily = NiteniSansFamily,
-        fontWeight = FontWeight.Medium,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 15.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.1.sp,
         fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
-        fontFamily = NiteniSansFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 10.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.2.sp,
         fontFeatureSettings = "tnum"
     )
 )

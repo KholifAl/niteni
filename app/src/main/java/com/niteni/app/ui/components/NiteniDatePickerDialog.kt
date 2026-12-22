@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import com.niteni.app.ui.theme.NiteniDivider
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkSecondary
+import com.niteni.app.ui.theme.NiteniMaroon
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.util.DateMetricsCalculator
 import java.time.LocalDate
@@ -39,12 +40,12 @@ fun NiteniDatePickerDialog(
         yearContentColor = NiteniInk,
         currentYearContentColor = NiteniInk,
         selectedYearContentColor = Color.White,
-        selectedYearContainerColor = NiteniInk,
+        selectedYearContainerColor = NiteniMaroon,
         dayContentColor = NiteniInk,
         selectedDayContentColor = Color.White,
-        selectedDayContainerColor = NiteniInk,
-        todayContentColor = NiteniInk,
-        todayDateBorderColor = NiteniInk,
+        selectedDayContainerColor = NiteniMaroon,
+        todayContentColor = NiteniMaroon,
+        todayDateBorderColor = NiteniMaroon,
         dividerColor = NiteniDivider
     )
 
@@ -61,7 +62,7 @@ fun NiteniDatePickerDialog(
                 },
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = NiteniInk,
+                    containerColor = NiteniMaroon,
                     contentColor = Color.White
                 )
             ) {

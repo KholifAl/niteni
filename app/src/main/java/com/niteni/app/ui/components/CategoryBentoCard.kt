@@ -46,9 +46,9 @@ fun CategoryBentoCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(enabled = item.category != null, onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = NiteniSurface,
         border = BorderStroke(1.dp, NiteniBorder)
     ) {

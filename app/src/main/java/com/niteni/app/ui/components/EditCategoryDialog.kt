@@ -38,14 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.niteni.app.data.local.entity.CategoryEntity
 import com.niteni.app.ui.theme.NiteniBorder
-import com.niteni.app.ui.theme.NiteniCanvas
 import com.niteni.app.ui.theme.NiteniDanger
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
+import com.niteni.app.ui.theme.NiteniMaroon
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.util.CategoryCatalog
@@ -93,7 +94,7 @@ fun EditCategoryDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NiteniInk,
+                        focusedBorderColor = NiteniMaroon,
                         unfocusedBorderColor = NiteniBorder
                     )
                 )
@@ -119,7 +120,7 @@ fun EditCategoryDialog(
                                 .background(swatch.backgroundColor)
                                 .border(
                                     width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) NiteniInk else NiteniBorder,
+                                    color = if (isSelected) NiteniMaroon else NiteniBorder,
                                     shape = CircleShape
                                 )
                                 .clickable { selectedHex = swatch.hex },
@@ -156,7 +157,7 @@ fun EditCategoryDialog(
                             color = if (isSelected) activeSwatch.backgroundColor else NiteniSurfaceSubtle,
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) NiteniInk else NiteniBorder
+                                color = if (isSelected) NiteniMaroon else NiteniBorder
                             ),
                             modifier = Modifier
                                 .size(40.dp)
@@ -187,15 +188,15 @@ fun EditCategoryDialog(
                 enabled = name.trim().isNotEmpty(),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = NiteniInk,
-                    contentColor = NiteniCanvas,
+                    containerColor = NiteniMaroon,
+                    contentColor = Color.White,
                     disabledContainerColor = NiteniSurfaceSubtle,
                     disabledContentColor = NiteniInkMuted
                 )
             ) {
                 Text(
                     text = "Simpan",
-                    color = if (name.trim().isNotEmpty()) NiteniCanvas else NiteniInkMuted
+                    color = if (name.trim().isNotEmpty()) Color.White else NiteniInkMuted
                 )
             }
         },

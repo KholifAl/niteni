@@ -1,6 +1,7 @@
 package com.niteni.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniInk
+import com.niteni.app.ui.theme.NiteniMaroon
+import com.niteni.app.ui.theme.NiteniMaroonSoft
 import com.niteni.app.ui.theme.NiteniSurface
 
 @Composable
@@ -44,24 +47,28 @@ fun MonthSelectorHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(
                 onClick = onPreviousMonth,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(NiteniMaroonSoft)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
                     contentDescription = previousContentDescription,
-                    tint = NiteniInk
+                    tint = NiteniMaroon,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
             Text(
                 text = monthLabel,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = NiteniInk,
                 modifier = if (onLabelClick != null) {
                     Modifier
@@ -75,12 +82,16 @@ fun MonthSelectorHeader(
 
             IconButton(
                 onClick = onNextMonth,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(NiteniMaroonSoft)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = nextContentDescription,
-                    tint = NiteniInk
+                    tint = NiteniMaroon,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

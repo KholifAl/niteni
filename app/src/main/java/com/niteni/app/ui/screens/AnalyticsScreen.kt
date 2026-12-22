@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
 import com.niteni.app.ui.components.InteractiveDonutChartSection
+import com.niteni.app.ui.components.MascotMood
 import com.niteni.app.ui.components.MonthSelectorHeader
+import com.niteni.app.ui.components.NiteniMascot
 import com.niteni.app.ui.components.TransactionRowItem
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
@@ -49,6 +50,7 @@ import com.niteni.app.ui.theme.NiteniIncome
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
+import com.niteni.app.ui.theme.NiteniMaroon
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.AnalyticsUiState
@@ -65,7 +67,6 @@ fun AnalyticsScreen(
     onSelectMutationFilter: (MutationFilter) -> Unit,
     onToggleCategorySlice: (Long?) -> Unit,
     onClearCategoryFilter: () -> Unit,
-    onExportClick: () -> Unit,
     onTransactionClick: (TransactionWithCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -77,53 +78,19 @@ fun AnalyticsScreen(
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 16.dp,
-            bottom = 104.dp
+            top = 14.dp,
+            bottom = 116.dp
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Header + Shared Month Selector
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Analisis & Mutasi",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = NiteniInk
-                    )
-
-                    Surface(
-                        shape = CircleShape,
-                        color = NiteniSurface,
-                        border = BorderStroke(1.dp, NiteniBorder),
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onExportClick)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FileDownload,
-                                contentDescription = "Export laporan",
-                                tint = NiteniInk,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Export",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = NiteniInk,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = "Analisis & Mutasi",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = NiteniInk
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Proporsi kategori dan ringkasan arus kas bulanan",
@@ -275,7 +242,7 @@ fun AnalyticsScreen(
                         val activeBg = when (filter) {
                             MutationFilter.EXPENSE -> NiteniExpense
                             MutationFilter.INCOME -> NiteniIncome
-                            MutationFilter.ALL -> NiteniInk
+                            MutationFilter.ALL -> NiteniMaroon
                         }
                         Surface(
                             shape = CircleShape,
@@ -344,19 +311,29 @@ fun AnalyticsScreen(
                 } ?: "Belum ada mutasi yang sesuai untuk ${state.monthLabel}."
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = NiteniSurface,
                     border = BorderStroke(1.dp, NiteniBorder)
                 ) {
-                    Text(
-                        text = emptyText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NiteniInkSecondary,
-                        textAlign = TextAlign.Center,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp)
-                    )
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        NiteniMascot(
+                            mood = MascotMood.CALM,
+                            size = 68.dp,
+                            onDarkSurface = false
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = emptyText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NiteniInkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         } else {

@@ -1,13 +1,13 @@
 package com.niteni.app.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,23 +26,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.niteni.app.ui.theme.NiteniBorder
-import com.niteni.app.ui.theme.NiteniCanvas
-import com.niteni.app.ui.theme.NiteniDivider
+import com.niteni.app.ui.theme.NiteniApricot
 import com.niteni.app.ui.theme.NiteniExpense
 import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
 import com.niteni.app.ui.theme.NiteniIncomeSoft
-import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
+import com.niteni.app.ui.theme.NiteniMaroon
+import com.niteni.app.ui.theme.NiteniMaroonBright
+import com.niteni.app.ui.theme.NiteniMaroonDeep
 import com.niteni.app.ui.theme.NiteniSurface
-import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.util.CurrencyFormatter
 import com.niteni.app.util.DailyDivisorInfo
 import com.niteni.app.util.DateMetricsCalculator
@@ -59,42 +59,91 @@ fun SummaryBentoCard(
     dailyDivisorInfo: DailyDivisorInfo,
     modifier: Modifier = Modifier
 ) {
-    val netColor = if (netBalance < 0L) NiteniExpense else NiteniInk
+    val mood = when {
+        totalExpense == 0L && totalIncome == 0L -> MascotMood.CALM
+        netBalance > 0L -> MascotMood.CHEERFUL
+        netBalance == 0L -> MascotMood.HAPPY
+        else -> MascotMood.CAREFUL
+    }
+    val moodCaption = when (mood) {
+        MascotMood.CHEERFUL -> "Arus kas bulan ini terjaga sehat!"
+        MascotMood.HAPPY -> "Pemasukan & pengeluaran seimbang."
+        MascotMood.CALM -> "Yuk mulai catat transaksi bulan ini."
+        MascotMood.CAREFUL -> "Pengeluaran melebihi pemasukan."
+    }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = NiteniSurface,
-        border = BorderStroke(1.dp, NiteniBorder)
-    ) {
+    HeroMaroonCardShell(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
-            Text(
-                text = "Saldo Bulan Ini",
-                style = MaterialTheme.typography.labelMedium,
-                color = NiteniInkSecondary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = CurrencyFormatter.formatRupiah(netBalance),
-                style = MaterialTheme.typography.displaySmall,
-                color = netColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "Saldo Bulan Ini",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = NiteniDivider, thickness = 1.dp)
+                Text(
+                    text = dailyDivisorInfo.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFFFDCE5),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = CurrencyFormatter.formatRupiah(netBalance),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = moodCaption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFFFE5EC)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                NiteniMascot(
+                    mood = mood,
+                    size = 68.dp,
+                    onDarkSurface = true
+                )
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MetricSubCard(
+                HeroMetricSubCard(
                     label = "Pengeluaran",
                     totalText = CurrencyFormatter.formatRupiah(totalExpense),
                     subText = "${CurrencyFormatter.formatRupiah(dailyExpenseAverage)} / hari",
@@ -104,7 +153,7 @@ fun SummaryBentoCard(
                     modifier = Modifier.weight(1f)
                 )
 
-                MetricSubCard(
+                HeroMetricSubCard(
                     label = "Pemasukan",
                     totalText = CurrencyFormatter.formatRupiah(totalIncome),
                     subText = "${CurrencyFormatter.formatRupiah(dailyIncomeAverage)} / hari",
@@ -114,14 +163,6 @@ fun SummaryBentoCard(
                     modifier = Modifier.weight(1f)
                 )
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = "Rata-rata harian · ${dailyDivisorInfo.label}",
-                style = MaterialTheme.typography.bodySmall,
-                color = NiteniInkMuted
-            )
         }
     }
 }
@@ -137,14 +178,20 @@ fun DailySummaryBentoCard(
     totalCount: Int,
     modifier: Modifier = Modifier
 ) {
-    val netColor = if (netBalance < 0L) NiteniExpense else NiteniInk
+    val mood = when {
+        totalCount == 0 -> MascotMood.CALM
+        netBalance > 0L -> MascotMood.CHEERFUL
+        netBalance == 0L -> MascotMood.HAPPY
+        else -> MascotMood.CAREFUL
+    }
+    val moodCaption = when (mood) {
+        MascotMood.CHEERFUL -> "Mantap! Saldo harianmu positif."
+        MascotMood.HAPPY -> "Catatan hari ini seimbang."
+        MascotMood.CALM -> "Belum ada catatan, yuk mulai!"
+        MascotMood.CAREFUL -> "Yuk jaga pengeluaran tetap terukur."
+    }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = NiteniSurface,
-        border = BorderStroke(1.dp, NiteniBorder)
-    ) {
+    HeroMaroonCardShell(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -155,44 +202,76 @@ fun DailySummaryBentoCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Ringkasan ${DateMetricsCalculator.formatDateHeaderId(selectedDate)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NiteniInkSecondary
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = DateMetricsCalculator.formatDateHeaderId(selectedDate),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White
+                    )
+                }
 
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(NiteniSurfaceSubtle)
+                        .background(NiteniApricot.copy(alpha = 0.24f))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "$totalCount transaksi",
                         style = MaterialTheme.typography.labelSmall,
-                        color = NiteniInkSecondary
+                        color = Color(0xFFFFF1E2),
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = CurrencyFormatter.formatRupiah(netBalance, showPlusForPositive = netBalance > 0L),
-                style = MaterialTheme.typography.displaySmall,
-                color = netColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = NiteniDivider, thickness = 1.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = CurrencyFormatter.formatRupiah(
+                            netBalance,
+                            showPlusForPositive = netBalance > 0L
+                        ),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = moodCaption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFFFE5EC)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                NiteniMascot(
+                    mood = mood,
+                    size = 68.dp,
+                    onDarkSurface = true
+                )
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MetricSubCard(
+                HeroMetricSubCard(
                     label = "Pengeluaran",
                     totalText = CurrencyFormatter.formatRupiah(totalExpense),
                     subText = "$expenseCount catatan keluar",
@@ -202,7 +281,7 @@ fun DailySummaryBentoCard(
                     modifier = Modifier.weight(1f)
                 )
 
-                MetricSubCard(
+                HeroMetricSubCard(
                     label = "Pemasukan",
                     totalText = CurrencyFormatter.formatRupiah(totalIncome),
                     subText = "$incomeCount catatan masuk",
@@ -217,7 +296,49 @@ fun DailySummaryBentoCard(
 }
 
 @Composable
-private fun MetricSubCard(
+private fun HeroMaroonCardShell(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = NiteniMaroon,
+        shadowElevation = 4.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            NiteniMaroonBright,
+                            NiteniMaroon,
+                            NiteniMaroonDeep
+                        )
+                    )
+                )
+        ) {
+            // Subtle organic decorative glow orbs echoing Reference 2's warm hero backdrop
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawCircle(
+                    color = NiteniApricot.copy(alpha = 0.14f),
+                    radius = size.width * 0.34f,
+                    center = Offset(size.width * 0.88f, size.height * 0.16f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.06f),
+                    radius = size.width * 0.42f,
+                    center = Offset(size.width * 0.08f, size.height * 0.92f)
+                )
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun HeroMetricSubCard(
     label: String,
     totalText: String,
     subText: String,
@@ -228,10 +349,9 @@ private fun MetricSubCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(NiteniCanvas)
-            .border(1.dp, NiteniBorder, RoundedCornerShape(16.dp))
-            .padding(14.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(NiteniSurface)
+            .padding(13.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically
@@ -250,16 +370,17 @@ private fun MetricSubCard(
                     modifier = Modifier.size(14.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(7.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = NiteniInkSecondary,
-                fontWeight = FontWeight.Medium
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(9.dp))
 
         Text(
             text = totalText,
@@ -270,7 +391,7 @@ private fun MetricSubCard(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         Text(
             text = subText,

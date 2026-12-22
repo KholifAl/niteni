@@ -3,20 +3,21 @@ package com.niteni.app.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
 private val NiteniLightColorScheme = lightColorScheme(
-    primary = NiteniInk,
-    onPrimary = NiteniCanvas,
-    primaryContainer = NiteniSurfaceSubtle,
-    onPrimaryContainer = NiteniInk,
-    secondary = NiteniIncome,
-    onSecondary = NiteniSurface,
-    secondaryContainer = NiteniIncomeSoft,
-    onSecondaryContainer = NiteniIncome,
-    tertiary = NiteniExpense,
-    onTertiary = NiteniSurface,
-    tertiaryContainer = NiteniExpenseSoft,
-    onTertiaryContainer = NiteniExpense,
+    primary = NiteniMaroon,
+    onPrimary = Color.White,
+    primaryContainer = NiteniMaroonSoft,
+    onPrimaryContainer = NiteniMaroon,
+    secondary = NiteniApricot,
+    onSecondary = NiteniInk,
+    secondaryContainer = NiteniApricotSoft,
+    onSecondaryContainer = NiteniInk,
+    tertiary = NiteniIncome,
+    onTertiary = Color.White,
+    tertiaryContainer = NiteniIncomeSoft,
+    onTertiaryContainer = NiteniIncome,
     background = NiteniCanvas,
     onBackground = NiteniInk,
     surface = NiteniSurface,
@@ -26,7 +27,7 @@ private val NiteniLightColorScheme = lightColorScheme(
     outline = NiteniBorder,
     outlineVariant = NiteniDivider,
     error = NiteniDanger,
-    onError = NiteniSurface
+    onError = Color.White
 )
 
 @Composable

@@ -1,7 +1,9 @@
 package com.niteni.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +23,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DonutLarge
+import androidx.compose.material.icons.rounded.TrendingDown
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,29 +41,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.niteni.app.R
 import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
 import com.niteni.app.ui.components.CategoryBentoCard
 import com.niteni.app.ui.components.DailySummaryBentoCard
+import com.niteni.app.ui.components.MascotMood
 import com.niteni.app.ui.components.MonthSelectorHeader
 import com.niteni.app.ui.components.NiteniDatePickerDialog
+import com.niteni.app.ui.components.NiteniMascot
 import com.niteni.app.ui.components.SummaryBentoCard
 import com.niteni.app.ui.components.TransactionRowItem
+import com.niteni.app.ui.theme.NiteniApricotSoft
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
 import com.niteni.app.ui.theme.NiteniDivider
 import com.niteni.app.ui.theme.NiteniExpense
+import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
+import com.niteni.app.ui.theme.NiteniIncomeSoft
 import com.niteni.app.ui.theme.NiteniInk
+import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
+import com.niteni.app.ui.theme.NiteniLavender
+import com.niteni.app.ui.theme.NiteniLavenderSoft
+import com.niteni.app.ui.theme.NiteniMaroon
+import com.niteni.app.ui.theme.NiteniMaroonSoft
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.DashboardPeriodMode
 import com.niteni.app.ui.viewmodel.DashboardUiState
 import com.niteni.app.util.DateMetricsCalculator
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
 
 @Composable
 fun DashboardScreen(
@@ -72,11 +95,21 @@ fun DashboardScreen(
     onJumpToToday: () -> Unit,
     onSelectCategoryType: (TransactionType) -> Unit,
     onCategoryClick: (Long) -> Unit,
-    onExportClick: () -> Unit,
+    onQuickAddClick: (TransactionType) -> Unit,
+    onOpenAnalyticsClick: () -> Unit,
     onTransactionClick: (TransactionWithCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val greetingText = remember {
+        when (LocalTime.now().hour) {
+            in 4..10 -> "Selamat Pagi"
+            in 11..14 -> "Selamat Siang"
+            in 15..18 -> "Selamat Sore"
+            else -> "Selamat Malam"
+        }
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -86,13 +119,13 @@ fun DashboardScreen(
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 16.dp,
-            bottom = 104.dp
+            top = 14.dp,
+            bottom = 116.dp
         ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Editorial Brand Header + Period Mode Switcher + Date/Month Selector
+        // Minimal Greeting Header + Logo Badge (Design 2 style) + Mode Switcher
         item(span = { GridItemSpan(2) }) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -100,73 +133,105 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Niteni",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = NiteniInk
-                    )
+                    Column {
+                        Text(
+                            text = greetingText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NiteniInkSecondary
+                        )
+                        Text(
+                            text = "Halo, Niteni",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = NiteniInk
+                        )
+                    }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Logo warna.png fits cleanly on warm cream/white surfaces
+                    Surface(
+                        shape = CircleShape,
+                        color = NiteniSurface,
+                        border = BorderStroke(1.dp, NiteniBorder),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.size(46.dp)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = NiteniSurface,
-                            border = BorderStroke(1.dp, NiteniBorder),
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onExportClick)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(8.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FileDownload,
-                                    contentDescription = "Export laporan",
-                                    tint = NiteniInk,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        // Harian | Bulanan Toggle
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(NiteniSurfaceSubtle)
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            DashboardPeriodMode.entries.forEach { mode ->
-                                val selected = state.periodMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (selected) NiteniInk else Color.Transparent)
-                                        .clickable { onSelectPeriodMode(mode) }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = mode.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) Color.White else NiteniInkSecondary
-                                    )
-                                }
-                            }
+                            Image(
+                                painter = painterResource(id = R.drawable.logo_niteni_warna),
+                                contentDescription = "Logo Niteni",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Catatan keuangan harian yang cerah & terukur",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NiteniInkSecondary
-                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Harian | Bulanan Pill Switcher + Today Shortcut
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(NiteniSurfaceSubtle)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        DashboardPeriodMode.entries.forEach { mode ->
+                            val selected = state.periodMode == mode
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (selected) NiteniMaroon else Color.Transparent)
+                                    .clickable { onSelectPeriodMode(mode) }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) Color.White else NiteniInkSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    if (state.periodMode == DashboardPeriodMode.DAILY && !state.isTodaySelected) {
+                        Surface(
+                            shape = CircleShape,
+                            color = NiteniMaroonSoft,
+                            border = BorderStroke(1.dp, NiteniMaroon.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onJumpToToday)
+                        ) {
+                            Text(
+                                text = "Hari Ini",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NiteniMaroon,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 if (state.periodMode == DashboardPeriodMode.DAILY) {
+                    // 7-Day Interactive Calendar Strip (inspired by Reference 2)
+                    WeeklyDateStrip(
+                        selectedDate = state.selectedDate,
+                        onSelectDate = onSelectDate
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     MonthSelectorHeader(
                         monthLabel = state.dateLabel,
                         onPreviousMonth = onPreviousDay,
@@ -175,30 +240,6 @@ fun DashboardScreen(
                         previousContentDescription = "Hari sebelumnya",
                         nextContentDescription = "Hari berikutnya"
                     )
-
-                    if (!state.isTodaySelected) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = NiteniSurface,
-                                border = BorderStroke(1.dp, NiteniBorder),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onJumpToToday)
-                            ) {
-                                Text(
-                                    text = "Kembali ke Hari Ini",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = NiteniInk,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
                 } else {
                     MonthSelectorHeader(
                         monthLabel = state.monthLabel,
@@ -209,9 +250,9 @@ fun DashboardScreen(
             }
         }
 
-        if (state.periodMode == DashboardPeriodMode.DAILY) {
-            // Daily Summary Bento Card
-            item(span = { GridItemSpan(2) }) {
+        // Hero Summary Card (Maroon Gradient + Animated Cute Mascot)
+        item(span = { GridItemSpan(2) }) {
+            if (state.periodMode == DashboardPeriodMode.DAILY) {
                 val expenseCount = state.dailyTransactions.count { it.transaction.type == TransactionType.EXPENSE }
                 val incomeCount = state.dailyTransactions.count { it.transaction.type == TransactionType.INCOME }
                 DailySummaryBentoCard(
@@ -223,14 +264,81 @@ fun DashboardScreen(
                     incomeCount = incomeCount,
                     totalCount = state.dailyTransactions.size
                 )
+            } else {
+                SummaryBentoCard(
+                    netBalance = state.netBalance,
+                    totalExpense = state.totalExpense,
+                    totalIncome = state.totalIncome,
+                    dailyExpenseAverage = state.dailyExpenseAverage,
+                    dailyIncomeAverage = state.dailyIncomeAverage,
+                    dailyDivisorInfo = state.dailyDivisorInfo
+                )
             }
+        }
 
+        // Quick Actions Circular Pastel Chips (inspired by Reference 2)
+        item(span = { GridItemSpan(2) }) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Aksi Cepat",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = NiteniInk
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    QuickActionCircleItem(
+                        label = "Keluar",
+                        icon = Icons.Rounded.TrendingDown,
+                        containerColor = NiteniExpenseSoft,
+                        iconTint = NiteniExpense,
+                        onClick = { onQuickAddClick(TransactionType.EXPENSE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionCircleItem(
+                        label = "Masuk",
+                        icon = Icons.Rounded.TrendingUp,
+                        containerColor = NiteniIncomeSoft,
+                        iconTint = NiteniIncome,
+                        onClick = { onQuickAddClick(TransactionType.INCOME) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionCircleItem(
+                        label = if (state.periodMode == DashboardPeriodMode.DAILY) "Bulanan" else "Harian",
+                        icon = Icons.Rounded.CalendarMonth,
+                        containerColor = NiteniApricotSoft,
+                        iconTint = NiteniMaroon,
+                        onClick = {
+                            val nextMode = if (state.periodMode == DashboardPeriodMode.DAILY) {
+                                DashboardPeriodMode.MONTHLY
+                            } else {
+                                DashboardPeriodMode.DAILY
+                            }
+                            onSelectPeriodMode(nextMode)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionCircleItem(
+                        label = "Analisis",
+                        icon = Icons.Rounded.DonutLarge,
+                        containerColor = NiteniLavenderSoft,
+                        iconTint = NiteniLavender,
+                        onClick = onOpenAnalyticsClick,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        if (state.periodMode == DashboardPeriodMode.DAILY) {
             // Daily Transactions Section Header
             item(span = { GridItemSpan(2) }) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 2.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -247,39 +355,17 @@ fun DashboardScreen(
                 }
             }
 
-            // Daily Transactions Vertical Listing
+            // Daily Transactions List or Cute Mascot Empty State
             item(span = { GridItemSpan(2) }) {
                 if (state.dailyTransactions.isEmpty()) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = NiteniSurface,
-                        border = BorderStroke(1.dp, NiteniBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "Belum ada transaksi",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = NiteniInk
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Ketuk tombol + di bawah untuk mencatat transaksi pada ${state.dateLabel}.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = NiteniInkSecondary,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
+                    MascotEmptyStateCard(
+                        title = "Belum ada transaksi",
+                        subtitle = "Ketuk tombol + atau Aksi Cepat di atas untuk mencatat transaksi pada ${state.dateLabel}."
+                    )
                 } else {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = NiteniSurface,
                         border = BorderStroke(1.dp, NiteniBorder)
                     ) {
@@ -302,24 +388,12 @@ fun DashboardScreen(
                 }
             }
         } else {
-            // Monthly Summary Bento Card
-            item(span = { GridItemSpan(2) }) {
-                SummaryBentoCard(
-                    netBalance = state.netBalance,
-                    totalExpense = state.totalExpense,
-                    totalIncome = state.totalIncome,
-                    dailyExpenseAverage = state.dailyExpenseAverage,
-                    dailyIncomeAverage = state.dailyIncomeAverage,
-                    dailyDivisorInfo = state.dailyDivisorInfo
-                )
-            }
-
-            // Category Section Header + Vibrant Type Pill Switch
+            // Category Section Header + Type Pill Switch
             item(span = { GridItemSpan(2) }) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 2.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -352,35 +426,12 @@ fun DashboardScreen(
                 }
             }
 
-            // 2-Column Pinterest Category Grid or Empty State
             if (state.categorySummaries.isEmpty()) {
                 item(span = { GridItemSpan(2) }) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = NiteniSurface,
-                        border = BorderStroke(1.dp, NiteniBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "Belum ada catatan",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = NiteniInk
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Ketuk tombol + di bawah untuk mencatat transaksi pertama di ${state.monthLabel}.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = NiteniInkSecondary,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
+                    MascotEmptyStateCard(
+                        title = "Belum ada catatan",
+                        subtitle = "Ketuk tombol + di bawah untuk mencatat transaksi pertama di ${state.monthLabel}."
+                    )
                 }
             } else {
                 items(
@@ -404,6 +455,157 @@ fun DashboardScreen(
             onDismiss = { showDatePicker = false },
             onConfirm = onSelectDate
         )
+    }
+}
+
+@Composable
+private fun WeeklyDateStrip(
+    selectedDate: LocalDate,
+    onSelectDate: (LocalDate) -> Unit
+) {
+    val today = remember { LocalDate.now() }
+    val weekStart = remember(selectedDate) {
+        selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+    val dayNames = remember { listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min") }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        for (i in 0..6) {
+            val date = weekStart.plusDays(i.toLong())
+            val isSelected = date == selectedDate
+            val isToday = date == today
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onSelectDate(date) }
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = dayNames[i],
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) NiteniMaroon else NiteniInkMuted,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                isSelected -> NiteniMaroon
+                                isToday -> NiteniMaroonSoft
+                                else -> NiteniSurface
+                            }
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = when {
+                                isSelected -> NiteniMaroon
+                                isToday -> NiteniMaroon.copy(alpha = 0.45f)
+                                else -> NiteniBorder
+                            },
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                        color = when {
+                            isSelected -> Color.White
+                            isToday -> NiteniMaroon
+                            else -> NiteniInk
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickActionCircleItem(
+    label: String,
+    icon: ImageVector,
+    containerColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(containerColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = NiteniInkSecondary
+        )
+    }
+}
+
+@Composable
+private fun MascotEmptyStateCard(
+    title: String,
+    subtitle: String
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = NiteniSurface,
+        border = BorderStroke(1.dp, NiteniBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            NiteniMascot(
+                mood = MascotMood.CALM,
+                size = 76.dp,
+                onDarkSurface = false
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = NiteniInk
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = NiteniInkSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

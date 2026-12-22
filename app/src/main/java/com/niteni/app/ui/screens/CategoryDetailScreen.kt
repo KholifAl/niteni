@@ -74,21 +74,28 @@ fun CategoryDetailScreen(
             .fillMaxSize()
             .background(NiteniCanvas)
     ) {
-        // Editorial Top Bar
+        // Modern Floating Circular Top Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.Rounded.ArrowBackIosNew,
-                    contentDescription = "Kembali",
-                    tint = NiteniInk,
-                    modifier = Modifier.size(18.dp)
-                )
+            Surface(
+                shape = CircleShape,
+                color = NiteniSurface,
+                border = BorderStroke(1.dp, NiteniBorder),
+                modifier = Modifier.size(38.dp)
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowBackIosNew,
+                        contentDescription = "Kembali",
+                        tint = NiteniInk,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             Text(
@@ -97,23 +104,37 @@ fun CategoryDetailScreen(
                 color = NiteniInkSecondary
             )
 
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (category != null) {
-                    IconButton(onClick = { showEditDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Edit kategori",
-                            tint = NiteniInk,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    Surface(
+                        shape = CircleShape,
+                        color = NiteniSurface,
+                        border = BorderStroke(1.dp, NiteniBorder),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        IconButton(onClick = { showEditDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Edit kategori",
+                                tint = NiteniInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Hapus kategori",
-                            tint = NiteniDanger,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    Surface(
+                        shape = CircleShape,
+                        color = NiteniSurface,
+                        border = BorderStroke(1.dp, NiteniBorder),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        IconButton(onClick = { showDeleteDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Hapus kategori",
+                                tint = NiteniDanger,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
