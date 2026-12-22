@@ -73,4 +73,11 @@ class NiteniMetricsAndFormattingTest {
             assertEquals(i, back)
         }
     }
+
+    @Test
+    fun dayDateRangeMillis_spansExactlyOneDay() {
+        val date = LocalDate.of(2026, 12, 22)
+        val (start, endExclusive) = DateMetricsCalculator.dayDateRangeMillis(date)
+        assertEquals(24L * 60L * 60L * 1000L, endExclusive - start)
+    }
 }

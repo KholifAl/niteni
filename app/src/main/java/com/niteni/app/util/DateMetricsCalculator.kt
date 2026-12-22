@@ -67,6 +67,15 @@ object DateMetricsCalculator {
         return start to endExclusive
     }
 
+    fun dayDateRangeMillis(
+        date: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Pair<Long, Long> {
+        val start = date.atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val endExclusive = date.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        return start to endExclusive
+    }
+
     fun localDateToSafeMillis(
         date: LocalDate,
         zoneId: ZoneId = ZoneId.systemDefault()

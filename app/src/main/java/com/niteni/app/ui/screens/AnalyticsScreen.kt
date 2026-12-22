@@ -2,6 +2,7 @@ package com.niteni.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.niteni.app.data.local.entity.TransactionType
@@ -41,8 +43,10 @@ import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
 import com.niteni.app.ui.theme.NiteniDivider
 import com.niteni.app.ui.theme.NiteniExpense
+import com.niteni.app.ui.theme.NiteniExpenseBorder
 import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
+import com.niteni.app.ui.theme.NiteniIncomeBorder
 import com.niteni.app.ui.theme.NiteniIncomeSoft
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
@@ -135,11 +139,13 @@ fun AnalyticsScreen(
                             ChartTypePill(
                                 label = "Pengeluaran",
                                 selected = state.chartType == TransactionType.EXPENSE,
+                                activeColor = NiteniExpense,
                                 onClick = { onSelectChartType(TransactionType.EXPENSE) }
                             )
                             ChartTypePill(
                                 label = "Pemasukan",
                                 selected = state.chartType == TransactionType.INCOME,
+                                activeColor = NiteniIncome,
                                 onClick = { onSelectChartType(TransactionType.INCOME) }
                             )
                         }
@@ -197,14 +203,16 @@ fun AnalyticsScreen(
                             label = "Pengeluaran / hari",
                             value = CurrencyFormatter.formatRupiah(state.dailyExpenseAverage),
                             accentColor = NiteniExpense,
-                            bgColor = NiteniExpenseSoft.copy(alpha = 0.65f),
+                            bgColor = NiteniExpenseSoft,
+                            borderColor = NiteniExpenseBorder,
                             modifier = Modifier.weight(1f)
                         )
                         DailyInsightTile(
                             label = "Pemasukan / hari",
                             value = CurrencyFormatter.formatRupiah(state.dailyIncomeAverage),
                             accentColor = NiteniIncome,
-                            bgColor = NiteniIncomeSoft.copy(alpha = 0.65f),
+                            bgColor = NiteniIncomeSoft,
+                            borderColor = NiteniIncomeBorder,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -227,10 +235,15 @@ fun AnalyticsScreen(
                 ) {
                     MutationFilter.entries.forEach { filter ->
                         val selected = state.mutationFilter == filter
+                        val activeBg = when (filter) {
+                            MutationFilter.EXPENSE -> NiteniExpense
+                            MutationFilter.INCOME -> NiteniIncome
+                            MutationFilter.ALL -> NiteniInk
+                        }
                         Surface(
                             shape = CircleShape,
-                            color = if (selected) NiteniInk else NiteniSurface,
-                            border = BorderStroke(1.dp, if (selected) NiteniInk else NiteniBorder),
+                            color = if (selected) activeBg else NiteniSurface,
+                            border = BorderStroke(1.dp, if (selected) activeBg else NiteniBorder),
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable { onSelectMutationFilter(filter) }
@@ -238,7 +251,7 @@ fun AnalyticsScreen(
                             Text(
                                 text = filter.label,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) NiteniCanvas else NiteniInkSecondary,
+                                color = if (selected) Color.White else NiteniInkSecondary,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
@@ -326,12 +339,13 @@ fun AnalyticsScreen(
 private fun ChartTypePill(
     label: String,
     selected: Boolean,
+    activeColor: Color,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (selected) NiteniInk else Color.Transparent)
+            .background(if (selected) activeColor else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
@@ -339,7 +353,7 @@ private fun ChartTypePill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) NiteniCanvas else NiteniInkSecondary
+            color = if (selected) Color.White else NiteniInkSecondary
         )
     }
 }
@@ -350,24 +364,28 @@ private fun DailyInsightTile(
     value: String,
     accentColor: Color,
     bgColor: Color,
+    borderColor: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
             .padding(14.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
             color = accentColor
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
-            color = NiteniInk
+            fontWeight = FontWeight.Bold,
+            color = accentColor
         )
     }
 }

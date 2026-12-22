@@ -22,13 +22,13 @@ object NiteniDatabaseSeeder {
             }
 
             val seedCategories = listOf(
-                CategoryEntity(name = "Makan", type = TransactionType.EXPENSE, colorHex = "#F4DFD5", iconName = "utensils"),
-                CategoryEntity(name = "Jajan", type = TransactionType.EXPENSE, colorHex = "#F6E9CE", iconName = "coffee"),
-                CategoryEntity(name = "Transportasi", type = TransactionType.EXPENSE, colorHex = "#E2EAF2", iconName = "car"),
-                CategoryEntity(name = "Belanja", type = TransactionType.EXPENSE, colorHex = "#E3ECE4", iconName = "bag"),
-                CategoryEntity(name = "Tagihan", type = TransactionType.EXPENSE, colorHex = "#E1ECEB", iconName = "bolt"),
-                CategoryEntity(name = "Gaji", type = TransactionType.INCOME, colorHex = "#DDF0E4", iconName = "wallet"),
-                CategoryEntity(name = "Freelance", type = TransactionType.INCOME, colorHex = "#E5ECD9", iconName = "briefcase")
+                CategoryEntity(name = "Makan", type = TransactionType.EXPENSE, colorHex = "#FFE0D6", iconName = "utensils"),
+                CategoryEntity(name = "Jajan", type = TransactionType.EXPENSE, colorHex = "#FFF0C2", iconName = "coffee"),
+                CategoryEntity(name = "Transportasi", type = TransactionType.EXPENSE, colorHex = "#D6ECFF", iconName = "car"),
+                CategoryEntity(name = "Belanja", type = TransactionType.EXPENSE, colorHex = "#E8DCFF", iconName = "bag"),
+                CategoryEntity(name = "Tagihan", type = TransactionType.EXPENSE, colorHex = "#D2F6F0", iconName = "bolt"),
+                CategoryEntity(name = "Gaji", type = TransactionType.INCOME, colorHex = "#DCFCE7", iconName = "wallet"),
+                CategoryEntity(name = "Freelance", type = TransactionType.INCOME, colorHex = "#E4F7C5", iconName = "briefcase")
             )
 
             val insertedIds = categoryDao.insertAll(seedCategories)

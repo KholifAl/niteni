@@ -19,14 +19,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
 import com.niteni.app.ui.theme.NiteniExpense
+import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
+import com.niteni.app.ui.theme.NiteniIncomeSoft
 import com.niteni.app.ui.theme.NiteniInk
-import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
 import com.niteni.app.util.CategoryCatalog
 import com.niteni.app.util.CurrencyFormatter
@@ -101,11 +103,19 @@ fun TransactionRowItem(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        Text(
-            text = amountText,
-            style = MaterialTheme.typography.titleSmall,
-            color = if (isExpense) NiteniExpense else NiteniIncome,
-            maxLines = 1
-        )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(if (isExpense) NiteniExpenseSoft else NiteniIncomeSoft)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = amountText,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (isExpense) NiteniExpense else NiteniIncome,
+                maxLines = 1
+            )
+        }
     }
 }

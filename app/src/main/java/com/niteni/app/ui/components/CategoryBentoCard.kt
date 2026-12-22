@@ -80,13 +80,13 @@ fun CategoryBentoCard(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(NiteniSurfaceSubtle)
+                        .background(swatch.backgroundColor)
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = CurrencyFormatter.formatPercentage(item.percentage),
                         style = MaterialTheme.typography.labelSmall,
-                        color = NiteniInkSecondary
+                        color = swatch.foregroundTint
                     )
                 }
             }
@@ -133,7 +133,7 @@ fun CategoryBentoCard(
                         .fillMaxWidth(progressFraction)
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(swatch.foregroundTint.copy(alpha = 0.72f))
+                        .background(swatch.foregroundTint.copy(alpha = 0.9f))
                 )
             }
         }

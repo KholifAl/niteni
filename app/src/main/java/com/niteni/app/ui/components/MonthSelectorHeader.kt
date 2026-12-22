@@ -1,6 +1,7 @@
 package com.niteni.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniInk
@@ -28,7 +30,10 @@ fun MonthSelectorHeader(
     monthLabel: String,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLabelClick: (() -> Unit)? = null,
+    previousContentDescription: String = "Bulan sebelumnya",
+    nextContentDescription: String = "Bulan berikutnya"
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -49,7 +54,7 @@ fun MonthSelectorHeader(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
-                    contentDescription = "Bulan sebelumnya",
+                    contentDescription = previousContentDescription,
                     tint = NiteniInk
                 )
             }
@@ -57,7 +62,15 @@ fun MonthSelectorHeader(
             Text(
                 text = monthLabel,
                 style = MaterialTheme.typography.headlineSmall,
-                color = NiteniInk
+                color = NiteniInk,
+                modifier = if (onLabelClick != null) {
+                    Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onLabelClick)
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                } else {
+                    Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                }
             )
 
             IconButton(
@@ -66,7 +79,7 @@ fun MonthSelectorHeader(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = "Bulan berikutnya",
+                    contentDescription = nextContentDescription,
                     tint = NiteniInk
                 )
             }

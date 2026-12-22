@@ -30,6 +30,9 @@ class NiteniViewModel(
     private val _selectedMonth = MutableStateFlow(YearMonth.now())
     val selectedMonth: StateFlow<YearMonth> = _selectedMonth.asStateFlow()
 
+    private val _dashboardPeriodMode = MutableStateFlow(DashboardPeriodMode.MONTHLY)
+    private val _selectedDate = MutableStateFlow(LocalDate.now())
+
     private val _dashboardCategoryType = MutableStateFlow(TransactionType.EXPENSE)
     private val _analyticsChartType = MutableStateFlow(TransactionType.EXPENSE)
     private val _mutationFilter = MutableStateFlow(MutationFilter.ALL)
@@ -37,6 +40,12 @@ class NiteniViewModel(
     private val monthTransactions: Flow<List<TransactionWithCategory>> =
         _selectedMonth.flatMapLatest { month ->
             val (start, end) = DateMetricsCalculator.monthDateRangeMillis(month)
+            repository.observeTransactionsInRange(start, end)
+        }
+
+    private val dayTransactions: Flow<List<TransactionWithCategory>> =
+        _selectedDate.flatMapLatest { date ->
+            val (start, end) = DateMetricsCalculator.dayDateRangeMillis(date)
             repository.observeTransactionsInRange(start, end)
         }
 
@@ -64,12 +73,27 @@ class NiteniViewModel(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val monthlyDashboardFlow = combine(
+        _selectedMonth,
+        _dashboardCategoryType,
+        monthTransactions
+    ) { month, categoryType, transactions ->
+        Triple(month, categoryType, transactions)
+    }
+
+    private val dailyDashboardFlow = combine(
+        _dashboardPeriodMode,
+        _selectedDate,
+        dayTransactions
+    ) { mode, date, transactions ->
+        Triple(mode, date, transactions)
+    }
+
     val dashboardState: StateFlow<DashboardUiState> =
         combine(
-            _selectedMonth,
-            _dashboardCategoryType,
-            monthTransactions
-        ) { month, categoryType, transactions ->
+            monthlyDashboardFlow,
+            dailyDashboardFlow
+        ) { (month, categoryType, transactions), (periodMode, selectedDate, dayTx) ->
             val today = LocalDate.now()
             val divisorInfo = DateMetricsCalculator.calculateDailyDivisor(month, today)
             val totalExpense = transactions
@@ -79,9 +103,17 @@ class NiteniViewModel(
                 .filter { it.transaction.type == TransactionType.INCOME }
                 .sumOf { it.transaction.amount }
 
+            val dailyExpense = dayTx
+                .filter { it.transaction.type == TransactionType.EXPENSE }
+                .sumOf { it.transaction.amount }
+            val dailyIncome = dayTx
+                .filter { it.transaction.type == TransactionType.INCOME }
+                .sumOf { it.transaction.amount }
+
             val summaries = buildCategorySummaries(transactions, categoryType)
 
             DashboardUiState(
+                periodMode = periodMode,
                 selectedMonth = month,
                 monthLabel = DateMetricsCalculator.formatMonthYearId(month),
                 totalExpense = totalExpense,
@@ -92,6 +124,13 @@ class NiteniViewModel(
                 dailyDivisorInfo = divisorInfo,
                 selectedCategoryType = categoryType,
                 categorySummaries = summaries,
+                selectedDate = selectedDate,
+                dateLabel = DateMetricsCalculator.formatFullDateId(selectedDate, today),
+                isTodaySelected = selectedDate == today,
+                dailyTotalExpense = dailyExpense,
+                dailyTotalIncome = dailyIncome,
+                dailyNetBalance = dailyIncome - dailyExpense,
+                dailyTransactions = dayTx,
                 isLoading = false
             )
         }.stateIn(
@@ -99,7 +138,9 @@ class NiteniViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = DashboardUiState(
                 selectedMonth = YearMonth.now(),
-                monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now())
+                monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now()),
+                selectedDate = LocalDate.now(),
+                dateLabel = DateMetricsCalculator.formatFullDateId(LocalDate.now())
             )
         )
 
@@ -189,6 +230,33 @@ class NiteniViewModel(
 
     fun nextMonth() {
         _selectedMonth.value = _selectedMonth.value.plusMonths(1)
+    }
+
+    fun setDashboardPeriodMode(mode: DashboardPeriodMode) {
+        _dashboardPeriodMode.value = mode
+    }
+
+    fun previousDay() {
+        val newDate = _selectedDate.value.minusDays(1)
+        _selectedDate.value = newDate
+        _selectedMonth.value = YearMonth.from(newDate)
+    }
+
+    fun nextDay() {
+        val newDate = _selectedDate.value.plusDays(1)
+        _selectedDate.value = newDate
+        _selectedMonth.value = YearMonth.from(newDate)
+    }
+
+    fun selectDate(date: LocalDate) {
+        _selectedDate.value = date
+        _selectedMonth.value = YearMonth.from(date)
+    }
+
+    fun jumpToToday() {
+        val today = LocalDate.now()
+        _selectedDate.value = today
+        _selectedMonth.value = YearMonth.from(today)
     }
 
     fun setDashboardCategoryType(type: TransactionType) {

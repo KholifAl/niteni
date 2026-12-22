@@ -163,9 +163,9 @@ fun InteractiveDonutChartSection(
                         val isDimmed = selectedIndex != null && !isSelected
 
                         val sliceColor = if (isDimmed) {
-                            swatch.foregroundTint.copy(alpha = 0.22f)
+                            swatch.foregroundTint.copy(alpha = 0.24f)
                         } else {
-                            swatch.foregroundTint.copy(alpha = 0.85f)
+                            swatch.foregroundTint.copy(alpha = 0.95f)
                         }
 
                         drawArc(

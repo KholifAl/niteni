@@ -51,7 +51,9 @@ import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.CategoryDetailUiState
+import com.niteni.app.ui.viewmodel.DashboardPeriodMode
 import com.niteni.app.ui.viewmodel.NiteniViewModel
+import java.time.LocalDate
 
 private object NiteniRoutes {
     const val DASHBOARD = "dashboard"
@@ -84,6 +86,7 @@ fun NiteniAppRoot(
     var editingTransaction by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var prefillCategoryName by remember { mutableStateOf<String?>(null) }
     var prefillType by remember { mutableStateOf(TransactionType.EXPENSE) }
+    var prefillDate by remember { mutableStateOf(LocalDate.now()) }
 
     val bottomDestinations = remember {
         listOf(
@@ -152,9 +155,18 @@ fun NiteniAppRoot(
                         val activeCat = allCategories.firstOrNull { it.id == catId }
                         prefillCategoryName = activeCat?.name
                         prefillType = activeCat?.type ?: TransactionType.EXPENSE
+                        prefillDate = LocalDate.now()
                     } else {
                         prefillCategoryName = null
                         prefillType = TransactionType.EXPENSE
+                        prefillDate = if (
+                            currentRoute == NiteniRoutes.DASHBOARD &&
+                            dashboardState.periodMode == DashboardPeriodMode.DAILY
+                        ) {
+                            dashboardState.selectedDate
+                        } else {
+                            LocalDate.now()
+                        }
                     }
                     showAddSheet = true
                 },
@@ -187,11 +199,22 @@ fun NiteniAppRoot(
             ) {
                 DashboardScreen(
                     state = dashboardState,
+                    onSelectPeriodMode = viewModel::setDashboardPeriodMode,
                     onPreviousMonth = viewModel::previousMonth,
                     onNextMonth = viewModel::nextMonth,
+                    onPreviousDay = viewModel::previousDay,
+                    onNextDay = viewModel::nextDay,
+                    onSelectDate = viewModel::selectDate,
+                    onJumpToToday = viewModel::jumpToToday,
                     onSelectCategoryType = viewModel::setDashboardCategoryType,
                     onCategoryClick = { categoryId ->
                         navController.navigate(NiteniRoutes.categoryDetail(categoryId))
+                    },
+                    onTransactionClick = { tx ->
+                        editingTransaction = tx
+                        prefillCategoryName = tx.category?.name
+                        prefillType = tx.transaction.type
+                        showAddSheet = true
                     }
                 )
             }
@@ -272,6 +295,7 @@ fun NiteniAppRoot(
             editingTransaction = editingTransaction,
             prefillCategoryName = prefillCategoryName,
             prefillType = prefillType,
+            prefillDate = prefillDate,
             onDismiss = {
                 showAddSheet = false
                 editingTransaction = null

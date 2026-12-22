@@ -33,16 +33,30 @@ data class CategoryIconOption(
 object CategoryCatalog {
 
     val pastelSwatches: List<CategoryColorSwatch> = listOf(
-        CategoryColorSwatch("#F4DFD5", Color(0xFFF4DFD5), Color(0xFF8F422D), "Terracotta Blush"),
-        CategoryColorSwatch("#F6E9CE", Color(0xFFF6E9CE), Color(0xFF8A6520), "Warm Honey"),
-        CategoryColorSwatch("#E2EAF2", Color(0xFFE2EAF2), Color(0xFF385775), "Dusty Slate"),
-        CategoryColorSwatch("#E3ECE4", Color(0xFFE3ECE4), Color(0xFF356348), "Matcha Mist"),
-        CategoryColorSwatch("#E1ECEB", Color(0xFFE1ECEB), Color(0xFF2E6663), "Eucalyptus"),
-        CategoryColorSwatch("#ECE3F0", Color(0xFFECE3F0), Color(0xFF624673), "Lavender Chalk"),
-        CategoryColorSwatch("#F2E2E4", Color(0xFFF2E2E4), Color(0xFF85454E), "Dusty Rose"),
-        CategoryColorSwatch("#EFE7DC", Color(0xFFEFE7DC), Color(0xFF6B5B47), "Oat Latte"),
-        CategoryColorSwatch("#DDF0E4", Color(0xFFDDF0E4), Color(0xFF276649), "Mint Leaf"),
-        CategoryColorSwatch("#E5ECD9", Color(0xFFE5ECD9), Color(0xFF4F662B), "Olive Dew")
+        CategoryColorSwatch("#FFE0D6", Color(0xFFFFE0D6), Color(0xFFE04F2E), "Coral Peach"),
+        CategoryColorSwatch("#FFF0C2", Color(0xFFFFF0C2), Color(0xFFD98A00), "Sunny Mango"),
+        CategoryColorSwatch("#D6ECFF", Color(0xFFD6ECFF), Color(0xFF1E7CE8), "Sky Azure"),
+        CategoryColorSwatch("#E8DCFF", Color(0xFFE8DCFF), Color(0xFF7A42E6), "Electric Lilac"),
+        CategoryColorSwatch("#D2F6F0", Color(0xFFD2F6F0), Color(0xFF0D9488), "Tropical Teal"),
+        CategoryColorSwatch("#FFD9EC", Color(0xFFFFD9EC), Color(0xFFD93884), "Berry Pink"),
+        CategoryColorSwatch("#FFE6C7", Color(0xFFFFE6C7), Color(0xFFE86A17), "Tangerine Cream"),
+        CategoryColorSwatch("#DCFCE7", Color(0xFFDCFCE7), Color(0xFF129A5B), "Fresh Emerald"),
+        CategoryColorSwatch("#E4F7C5", Color(0xFFE4F7C5), Color(0xFF5E9E12), "Lime Zest"),
+        CategoryColorSwatch("#E0E7FF", Color(0xFFE0E7FF), Color(0xFF4355E8), "Periwinkle Pop")
+    )
+
+    // Seamless upgrade map so existing installed databases immediately render vibrant colors
+    private val legacyHexUpgradeMap: Map<String, String> = mapOf(
+        "#F4DFD5" to "#FFE0D6",
+        "#F6E9CE" to "#FFF0C2",
+        "#E2EAF2" to "#D6ECFF",
+        "#E3ECE4" to "#E8DCFF",
+        "#E1ECEB" to "#D2F6F0",
+        "#ECE3F0" to "#E0E7FF",
+        "#F2E2E4" to "#FFD9EC",
+        "#EFE7DC" to "#FFE6C7",
+        "#DDF0E4" to "#DCFCE7",
+        "#E5ECD9" to "#E4F7C5"
     )
 
     val iconOptions: List<CategoryIconOption> = listOf(
@@ -61,23 +75,25 @@ object CategoryCatalog {
     )
 
     private val fallbackSwatch = CategoryColorSwatch(
-        hex = "#EFE7DC",
-        backgroundColor = Color(0xFFEFE7DC),
-        foregroundTint = Color(0xFF5A5248),
-        label = "Oat Latte"
+        hex = "#E0E7FF",
+        backgroundColor = Color(0xFFE0E7FF),
+        foregroundTint = Color(0xFF4355E8),
+        label = "Periwinkle Pop"
     )
 
     fun resolveColorSwatch(hex: String?): CategoryColorSwatch {
         if (hex.isNullOrBlank()) return fallbackSwatch
-        val exact = pastelSwatches.firstOrNull { it.hex.equals(hex.trim(), ignoreCase = true) }
+        val normalized = hex.trim().uppercase()
+        val upgradedHex = legacyHexUpgradeMap[normalized] ?: normalized
+        val exact = pastelSwatches.firstOrNull { it.hex.equals(upgradedHex, ignoreCase = true) }
         if (exact != null) return exact
 
-        val parsed = runCatching { Color(android.graphics.Color.parseColor(hex.trim())) }.getOrNull()
+        val parsed = runCatching { Color(android.graphics.Color.parseColor(upgradedHex)) }.getOrNull()
         return if (parsed != null) {
             CategoryColorSwatch(
-                hex = hex.trim(),
+                hex = upgradedHex,
                 backgroundColor = parsed,
-                foregroundTint = Color(0xFF3D3A35),
+                foregroundTint = Color(0xFF2D2A26),
                 label = "Kustom"
             )
         } else {
@@ -112,7 +128,7 @@ object CategoryCatalog {
 
     fun pickNextPastelHex(existingHexes: List<String>, type: TransactionType): String {
         val candidates = if (type == TransactionType.INCOME) {
-            listOf("#DDF0E4", "#E5ECD9", "#E1ECEB", "#E3ECE4", "#E2EAF2", "#F6E9CE")
+            listOf("#DCFCE7", "#E4F7C5", "#D2F6F0", "#D6ECFF", "#FFF0C2", "#E0E7FF")
         } else {
             pastelSwatches.map { it.hex }
         }

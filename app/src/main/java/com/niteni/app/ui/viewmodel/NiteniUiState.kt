@@ -7,6 +7,11 @@ import com.niteni.app.util.DailyDivisorInfo
 import java.time.LocalDate
 import java.time.YearMonth
 
+enum class DashboardPeriodMode(val label: String) {
+    DAILY("Harian"),
+    MONTHLY("Bulanan")
+}
+
 enum class MutationFilter(val label: String) {
     ALL("Semua"),
     EXPENSE("Pengeluaran"),
@@ -40,6 +45,7 @@ data class DateGroupedTransactions(
 )
 
 data class DashboardUiState(
+    val periodMode: DashboardPeriodMode = DashboardPeriodMode.MONTHLY,
     val selectedMonth: YearMonth = YearMonth.now(),
     val monthLabel: String = "",
     val totalExpense: Long = 0L,
@@ -50,6 +56,13 @@ data class DashboardUiState(
     val dailyDivisorInfo: DailyDivisorInfo = DailyDivisorInfo(1, ""),
     val selectedCategoryType: TransactionType = TransactionType.EXPENSE,
     val categorySummaries: List<CategorySummaryItem> = emptyList(),
+    val selectedDate: LocalDate = LocalDate.now(),
+    val dateLabel: String = "",
+    val isTodaySelected: Boolean = true,
+    val dailyTotalExpense: Long = 0L,
+    val dailyTotalIncome: Long = 0L,
+    val dailyNetBalance: Long = 0L,
+    val dailyTransactions: List<TransactionWithCategory> = emptyList(),
     val isLoading: Boolean = true
 )
 

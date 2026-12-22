@@ -84,6 +84,7 @@ fun AddTransactionBottomSheet(
     editingTransaction: TransactionWithCategory? = null,
     prefillCategoryName: String? = null,
     prefillType: TransactionType = TransactionType.EXPENSE,
+    prefillDate: LocalDate = LocalDate.now(),
     onDismiss: () -> Unit,
     onSave: (
         editingId: Long?,
@@ -102,6 +103,9 @@ fun AddTransactionBottomSheet(
     var type by remember(editingTransaction, prefillType) {
         mutableStateOf(editingTransaction?.transaction?.type ?: prefillType)
     }
+    var hasUserPickedType by remember(editingTransaction, prefillType) {
+        mutableStateOf(editingTransaction != null)
+    }
     var rawAmount by remember(editingTransaction) {
         mutableStateOf(editingTransaction?.transaction?.amount?.toString() ?: "")
     }
@@ -118,11 +122,11 @@ fun AddTransactionBottomSheet(
     var note by remember(editingTransaction) {
         mutableStateOf(editingTransaction?.transaction?.note ?: "")
     }
-    var selectedDate by remember(editingTransaction) {
+    var selectedDate by remember(editingTransaction, prefillDate) {
         mutableStateOf(
             editingTransaction?.transaction?.dateMillis?.let {
                 DateMetricsCalculator.millisToLocalDate(it)
-            } ?: LocalDate.now()
+            } ?: prefillDate
         )
     }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -207,17 +211,23 @@ fun AddTransactionBottomSheet(
                 TypeToggleSegment(
                     label = "Pengeluaran",
                     selected = type == TransactionType.EXPENSE,
-                    activeBg = NiteniExpenseSoft,
-                    activeText = NiteniExpense,
-                    onClick = { type = TransactionType.EXPENSE },
+                    activeBg = NiteniExpense,
+                    activeText = Color.White,
+                    onClick = {
+                        type = TransactionType.EXPENSE
+                        hasUserPickedType = true
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 TypeToggleSegment(
                     label = "Pemasukan",
                     selected = type == TransactionType.INCOME,
-                    activeBg = NiteniIncomeSoft,
-                    activeText = NiteniIncome,
-                    onClick = { type = TransactionType.INCOME },
+                    activeBg = NiteniIncome,
+                    activeText = Color.White,
+                    onClick = {
+                        type = TransactionType.INCOME
+                        hasUserPickedType = true
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -250,22 +260,22 @@ fun AddTransactionBottomSheet(
                     Text(
                         text = "Rp ",
                         style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
-                        color = NiteniInkSecondary
+                        color = if (type == TransactionType.EXPENSE) NiteniExpense else NiteniIncome
                     )
                 },
                 textStyle = MaterialTheme.typography.titleLarge.copy(
                     fontSize = 24.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NiteniInk
+                    fontWeight = FontWeight.Bold,
+                    color = if (type == TransactionType.EXPENSE) NiteniExpense else NiteniIncome
                 ),
                 visualTransformation = remember { RupiahVisualTransformation() },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NiteniInk,
-                    unfocusedBorderColor = NiteniBorder,
-                    focusedContainerColor = NiteniCanvas.copy(alpha = 0.5f),
-                    unfocusedContainerColor = NiteniCanvas.copy(alpha = 0.5f)
+                    focusedBorderColor = if (type == TransactionType.EXPENSE) NiteniExpense else NiteniIncome,
+                    unfocusedBorderColor = if (type == TransactionType.EXPENSE) NiteniExpense.copy(alpha = 0.35f) else NiteniIncome.copy(alpha = 0.35f),
+                    focusedContainerColor = if (type == TransactionType.EXPENSE) NiteniExpenseSoft.copy(alpha = 0.45f) else NiteniIncomeSoft.copy(alpha = 0.45f),
+                    unfocusedContainerColor = if (type == TransactionType.EXPENSE) NiteniExpenseSoft.copy(alpha = 0.35f) else NiteniIncomeSoft.copy(alpha = 0.35f)
                 )
             )
 
@@ -308,21 +318,33 @@ fun AddTransactionBottomSheet(
                 ) {
                     matchingSuggestions.forEach { suggestion ->
                         val swatch = CategoryCatalog.resolveColorSwatch(suggestion.categoryColorHex)
+                        val chipText = if (rawAmount.isNotBlank()) {
+                            "${suggestion.title} · ${suggestion.categoryName}"
+                        } else {
+                            "${suggestion.title} · ${CurrencyFormatter.formatRupiah(suggestion.amount)} · ${suggestion.categoryName}"
+                        }
                         Surface(
                             shape = CircleShape,
-                            color = swatch.backgroundColor.copy(alpha = 0.7f),
-                            border = BorderStroke(1.dp, swatch.foregroundTint.copy(alpha = 0.18f)),
+                            color = swatch.backgroundColor,
+                            border = BorderStroke(1.dp, swatch.foregroundTint.copy(alpha = 0.28f)),
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable {
+                                    val wasAmountBlank = rawAmount.isBlank()
                                     title = suggestion.title
-                                    rawAmount = suggestion.amount.toString()
-                                    type = suggestion.type
-                                    categoryInput = suggestion.categoryName
+                                    if (wasAmountBlank) {
+                                        rawAmount = suggestion.amount.toString()
+                                    }
+                                    if (!hasUserPickedType && wasAmountBlank) {
+                                        type = suggestion.type
+                                    }
+                                    if (categoryInput.isBlank()) {
+                                        categoryInput = suggestion.categoryName
+                                    }
                                 }
                         ) {
                             Text(
-                                text = "${suggestion.title} · ${CurrencyFormatter.formatRupiah(suggestion.amount)} · ${suggestion.categoryName}",
+                                text = chipText,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = NiteniInk,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
