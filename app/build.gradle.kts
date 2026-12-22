@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val ciVersionCode = project.findProperty("versionCode")?.toString()?.toIntOrNull()
+val ciVersionName = project.findProperty("versionName")?.toString()?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.niteni.app"
     compileSdk = 35
@@ -13,8 +16,8 @@ android {
         applicationId = "com.niteni.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = ciVersionCode ?: 1
+        versionName = ciVersionName ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

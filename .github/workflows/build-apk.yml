@@ -7,6 +7,9 @@ on:
       - master
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-debug-apk:
     name: Build Debug APK
@@ -32,11 +35,27 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Restore fixed debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$HOME/.android/debug.keystore"
+            echo "Fixed debug keystore restored."
+          else
+            echo "::warning::Secret DEBUG_KEYSTORE_BASE64 belum diset! APK akan ditandatangani keystore sementara sehingga update di HP perlu uninstall dulu."
+          fi
+
       - name: Run unit tests
         run: gradle testDebugUnitTest --stacktrace
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          gradle assembleDebug \
+            -PversionCode=${{ github.run_number }} \
+            -PversionName=1.0.${{ github.run_number }} \
+            --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -45,3 +64,15 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish latest debug APK to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-debug
+          name: Niteni Debug (Latest)
+          body: |
+            Build terbaru: **1.0.${{ github.run_number }}** (commit `${{ github.sha }}`).
+            Download `app-debug.apk` di bawah lalu langsung install untuk menimpa versi lama.
+          prerelease: true
+          make_latest: "false"
+          files: app/build/outputs/apk/debug/app-debug.apk
