@@ -6,8 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.niteni.app.data.local.entity.CategoryEntity
 import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
+import com.niteni.app.data.preferences.UserPreferences
+import com.niteni.app.data.preferences.UserPreferencesRepository
 import com.niteni.app.data.repository.NiteniRepository
 import com.niteni.app.util.DateMetricsCalculator
+import com.niteni.app.util.NiteniBackupManager
+import com.niteni.app.util.NiteniBackupPayload
+import com.niteni.app.util.TransactionSearchMatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,27 +20,34 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NiteniViewModel(
-    private val repository: NiteniRepository
+    private val repository: NiteniRepository,
+    private val userPreferences: UserPreferencesRepository
 ) : ViewModel() {
+
+    val userPreferencesState: StateFlow<UserPreferences> = userPreferences.preferences
 
     private val _selectedMonth = MutableStateFlow(YearMonth.now())
     val selectedMonth: StateFlow<YearMonth> = _selectedMonth.asStateFlow()
 
-    private val _dashboardPeriodMode = MutableStateFlow(DashboardPeriodMode.DAILY)
+    private val _dashboardPeriodMode = MutableStateFlow(userPreferences.preferences.value.defaultPeriodMode)
     private val _selectedDate = MutableStateFlow(LocalDate.now())
 
     private val _dashboardCategoryType = MutableStateFlow(TransactionType.EXPENSE)
     private val _analyticsChartType = MutableStateFlow(TransactionType.EXPENSE)
     private val _mutationFilter = MutableStateFlow(MutationFilter.ALL)
+    private val _mutationSearchQuery = MutableStateFlow("")
     private val _selectedAnalyticsCategoryKey = MutableStateFlow<Long?>(null)
 
     private val monthTransactions: Flow<List<TransactionWithCategory>> =
@@ -50,12 +62,51 @@ class NiteniViewModel(
             repository.observeTransactionsInRange(start, end)
         }
 
+    private val weekActivityIndicatorsFlow: Flow<Map<LocalDate, DayActivityIndicator>> =
+        _selectedDate
+            .map { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+            .distinctUntilChanged()
+            .flatMapLatest { weekStart ->
+                val (start, end) = DateMetricsCalculator.weekDateRangeMillis(weekStart)
+                repository.observeTransactionsInRange(start, end)
+            }
+            .map { txList ->
+                val map = HashMap<LocalDate, DayActivityIndicator>()
+                for (item in txList) {
+                    val date = DateMetricsCalculator.millisToLocalDate(item.transaction.dateMillis)
+                    val prev = map[date] ?: DayActivityIndicator()
+                    map[date] = if (item.transaction.type == TransactionType.EXPENSE) {
+                        prev.copy(hasExpense = true)
+                    } else {
+                        prev.copy(hasIncome = true)
+                    }
+                }
+                map
+            }
+
     val allCategories: StateFlow<List<CategoryEntity>> =
         repository.observeAllCategories()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val historySuggestions: StateFlow<List<AutocompleteSuggestion>> =
+    private val allTransactionsFlow: Flow<List<TransactionWithCategory>> =
         repository.observeAllTransactions()
+
+    val categoryTransactionCounts: StateFlow<Map<Long, Int>> =
+        allTransactionsFlow
+            .map { list ->
+                list.mapNotNull { it.transaction.categoryId }
+                    .groupingBy { it }
+                    .eachCount()
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val totalTransactionCount: StateFlow<Int> =
+        allTransactionsFlow
+            .map { it.size }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val historySuggestions: StateFlow<List<AutocompleteSuggestion>> =
+        allTransactionsFlow
             .map { list ->
                 val seen = LinkedHashMap<String, AutocompleteSuggestion>()
                 for (item in list) {
@@ -93,8 +144,10 @@ class NiteniViewModel(
     val dashboardState: StateFlow<DashboardUiState> =
         combine(
             monthlyDashboardFlow,
-            dailyDashboardFlow
-        ) { (month, categoryType, transactions), (periodMode, selectedDate, dayTx) ->
+            dailyDashboardFlow,
+            weekActivityIndicatorsFlow,
+            userPreferences.preferences
+        ) { (month, categoryType, transactions), (periodMode, selectedDate, dayTx), weekIndicators, prefs ->
             val today = LocalDate.now()
             val divisorInfo = DateMetricsCalculator.calculateDailyDivisor(month, today)
             val totalExpense = transactions
@@ -133,27 +186,55 @@ class NiteniViewModel(
                 dailyTotalIncome = dailyIncome,
                 dailyNetBalance = dailyIncome - dailyExpense,
                 dailyTransactions = dayTx,
+                weekActivityIndicators = weekIndicators,
+                userName = prefs.userName,
+                profilePhotoPath = prefs.profilePhotoPath,
+                profilePhotoVersion = prefs.profilePhotoVersion,
+                isPrivacyMode = prefs.isPrivacyMode,
                 isLoading = false
             )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = DashboardUiState(
+                periodMode = userPreferences.preferences.value.defaultPeriodMode,
                 selectedMonth = YearMonth.now(),
                 monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now()),
                 selectedDate = LocalDate.now(),
-                dateLabel = DateMetricsCalculator.formatFullDateId(LocalDate.now())
+                dateLabel = DateMetricsCalculator.formatFullDateId(LocalDate.now()),
+                userName = userPreferences.preferences.value.userName,
+                profilePhotoPath = userPreferences.preferences.value.profilePhotoPath,
+                profilePhotoVersion = userPreferences.preferences.value.profilePhotoVersion,
+                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode
             )
         )
+
+    private val analyticsFilterFlow = combine(
+        _analyticsChartType,
+        _mutationFilter,
+        _selectedAnalyticsCategoryKey,
+        _mutationSearchQuery
+    ) { chartType, mutationFilter, selectedCategoryKey, searchQuery ->
+        AnalyticsFilterInput(
+            chartType = chartType,
+            mutationFilter = mutationFilter,
+            selectedCategoryKey = selectedCategoryKey,
+            searchQuery = searchQuery
+        )
+    }
 
     val analyticsState: StateFlow<AnalyticsUiState> =
         combine(
             _selectedMonth,
-            _analyticsChartType,
-            _mutationFilter,
-            _selectedAnalyticsCategoryKey,
-            monthTransactions
-        ) { month, chartType, mutationFilter, selectedCategoryKey, transactions ->
+            analyticsFilterFlow,
+            monthTransactions,
+            userPreferences.preferences
+        ) { month, filterInput, transactions, prefs ->
+            val chartType = filterInput.chartType
+            val mutationFilter = filterInput.mutationFilter
+            val selectedCategoryKey = filterInput.selectedCategoryKey
+            val searchQuery = filterInput.searchQuery
+
             val today = LocalDate.now()
             val divisorInfo = DateMetricsCalculator.calculateDailyDivisor(month, today)
             val totalExpense = transactions
@@ -172,7 +253,7 @@ class NiteniViewModel(
             val selectedSlice = matchedIndex?.let { chartSlices.getOrNull(it) }
             val activeCategoryKey = if (selectedSlice != null) selectedCategoryKey else null
 
-            val filteredMutations = if (activeCategoryKey != null) {
+            val baseFilteredMutations = if (activeCategoryKey != null) {
                 transactions.filter {
                     it.transaction.type == chartType && (it.category?.id ?: -1L) == activeCategoryKey
                 }
@@ -182,6 +263,12 @@ class NiteniViewModel(
                     MutationFilter.EXPENSE -> transactions.filter { it.transaction.type == TransactionType.EXPENSE }
                     MutationFilter.INCOME -> transactions.filter { it.transaction.type == TransactionType.INCOME }
                 }
+            }
+
+            val filteredMutations = if (searchQuery.isBlank()) {
+                baseFilteredMutations
+            } else {
+                baseFilteredMutations.filter { TransactionSearchMatcher.matches(it, searchQuery) }
             }
 
             AnalyticsUiState(
@@ -199,6 +286,8 @@ class NiteniViewModel(
                 dailyIncomeAverage = DateMetricsCalculator.dailyAverage(totalIncome, divisorInfo.divisorDays),
                 dailyDivisorInfo = divisorInfo,
                 mutationFilter = mutationFilter,
+                searchQuery = searchQuery,
+                isPrivacyMode = prefs.isPrivacyMode,
                 allMonthTransactions = transactions,
                 filteredTransactions = filteredMutations,
                 groupedMutations = groupTransactionsByDate(filteredMutations, today),
@@ -209,7 +298,8 @@ class NiteniViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = AnalyticsUiState(
                 selectedMonth = YearMonth.now(),
-                monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now())
+                monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now()),
+                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode
             )
         )
 
@@ -217,8 +307,9 @@ class NiteniViewModel(
         return combine(
             repository.observeCategoryById(categoryId),
             _selectedMonth,
-            monthTransactions
-        ) { category, month, allMonthTx ->
+            monthTransactions,
+            userPreferences.preferences
+        ) { category, month, allMonthTx, prefs ->
             val today = LocalDate.now()
             val categoryTx = allMonthTx.filter { it.transaction.categoryId == categoryId }
             val totalCategoryAmount = categoryTx.sumOf { it.transaction.amount }
@@ -239,6 +330,7 @@ class NiteniViewModel(
                 transactionCount = categoryTx.size,
                 percentageOfMonthType = pct,
                 groupedTransactions = groupTransactionsByDate(categoryTx, today),
+                isPrivacyMode = prefs.isPrivacyMode,
                 isLoading = false
             )
         }
@@ -256,6 +348,7 @@ class NiteniViewModel(
 
     fun setDashboardPeriodMode(mode: DashboardPeriodMode) {
         _dashboardPeriodMode.value = mode
+        userPreferences.setDefaultPeriodMode(mode)
     }
 
     fun previousDay() {
@@ -293,6 +386,34 @@ class NiteniViewModel(
     fun setMutationFilter(filter: MutationFilter) {
         _mutationFilter.value = filter
         _selectedAnalyticsCategoryKey.value = null
+    }
+
+    fun setMutationSearchQuery(query: String) {
+        _mutationSearchQuery.value = query
+    }
+
+    fun clearMutationSearchQuery() {
+        _mutationSearchQuery.value = ""
+    }
+
+    fun togglePrivacyMode() {
+        userPreferences.togglePrivacyMode()
+    }
+
+    fun setPrivacyMode(enabled: Boolean) {
+        userPreferences.setPrivacyMode(enabled)
+    }
+
+    fun updateUserName(name: String) {
+        userPreferences.setUserName(name)
+    }
+
+    fun updateProfilePhoto(path: String?) {
+        userPreferences.setProfilePhoto(path)
+    }
+
+    fun recordBackupCompleted(millis: Long = System.currentTimeMillis()) {
+        userPreferences.setLastBackupMillis(millis)
     }
 
     fun toggleAnalyticsCategory(categoryKey: Long?) {
@@ -338,6 +459,24 @@ class NiteniViewModel(
         }
     }
 
+    fun createCategory(
+        name: String,
+        type: TransactionType,
+        colorHex: String,
+        iconName: String,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val created = repository.createCategory(
+                name = name,
+                type = type,
+                colorHex = colorHex,
+                iconName = iconName
+            )
+            onResult(created)
+        }
+    }
+
     fun updateCategory(
         category: CategoryEntity,
         newName: String,
@@ -361,6 +500,23 @@ class NiteniViewModel(
         viewModelScope.launch {
             repository.deleteCategory(category)
         }
+    }
+
+    suspend fun generateBackupJson(): String {
+        val payload = repository.buildBackupPayload(userPreferences.preferences.value.userName)
+        return NiteniBackupManager.encodeToJson(payload)
+    }
+
+    suspend fun restoreBackup(payload: NiteniBackupPayload) {
+        repository.restoreFromBackup(payload)
+        if (payload.userName.isNotBlank()) {
+            userPreferences.setUserName(payload.userName)
+        }
+    }
+
+    suspend fun deleteAllData() {
+        repository.deleteAllData(restoreDefaultCategories = true)
+        userPreferences.setLastBackupMillis(null)
     }
 
     private fun buildCategorySummaries(
@@ -419,13 +575,21 @@ class NiteniViewModel(
     }
 }
 
+private data class AnalyticsFilterInput(
+    val chartType: TransactionType,
+    val mutationFilter: MutationFilter,
+    val selectedCategoryKey: Long?,
+    val searchQuery: String
+)
+
 class NiteniViewModelFactory(
-    private val repository: NiteniRepository
+    private val repository: NiteniRepository,
+    private val userPreferences: UserPreferencesRepository
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(NiteniViewModel::class.java)) {
-            return NiteniViewModel(repository) as T
+            return NiteniViewModel(repository, userPreferences) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

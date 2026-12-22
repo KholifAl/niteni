@@ -2,7 +2,6 @@ package com.niteni.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,22 +19,37 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,19 +62,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.niteni.app.R
+import com.niteni.app.data.preferences.UserPreferences
 import com.niteni.app.ui.components.MascotMood
-import com.niteni.app.ui.components.MonthSelectorHeader
-import com.niteni.app.ui.components.NiteniDatePickerDialog
 import com.niteni.app.ui.components.NiteniMascot
+import com.niteni.app.ui.components.UserAvatarBadge
 import com.niteni.app.ui.theme.NiteniApricot
 import com.niteni.app.ui.theme.NiteniApricotSoft
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
+import com.niteni.app.ui.theme.NiteniDanger
+import com.niteni.app.ui.theme.NiteniDivider
+import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
 import com.niteni.app.ui.theme.NiteniIncomeSoft
 import com.niteni.app.ui.theme.NiteniInk
@@ -76,54 +92,32 @@ import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.DashboardPeriodMode
 import com.niteni.app.ui.viewmodel.DashboardUiState
-import com.niteni.app.util.CurrencyFormatter
-import com.niteni.app.util.ExportFormat
-import com.niteni.app.util.ExportReportRequest
-import com.niteni.app.util.TransactionReportExporter
-import java.time.LocalDate
+import com.niteni.app.util.DateMetricsCalculator
 
 @Composable
 fun SettingsScreen(
     dashboardState: DashboardUiState,
+    userPreferences: UserPreferences,
     categoryCount: Int,
-    isExporting: Boolean,
+    totalTransactionCount: Int,
     onSelectDefaultPeriodMode: (DashboardPeriodMode) -> Unit,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onPreviousDay: () -> Unit,
-    onNextDay: () -> Unit,
-    onSelectDate: (LocalDate) -> Unit,
-    onSaveReport: (ExportReportRequest, ExportFormat) -> Unit,
-    onShareReport: (ExportReportRequest, ExportFormat) -> Unit,
+    onTogglePrivacyMode: (Boolean) -> Unit,
+    onUpdateUserName: (String) -> Unit,
+    onPickProfilePhoto: () -> Unit,
+    onRemoveProfilePhoto: () -> Unit,
+    onOpenManageCategories: () -> Unit,
+    onOpenExportReport: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
+    onDeleteAllData: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var exportMode by remember { mutableStateOf(DashboardPeriodMode.MONTHLY) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showEditProfileDialog by remember { mutableStateOf(false) }
+    var showDeleteAllDialog by remember { mutableStateOf(false) }
 
-    val activeRequest = remember(dashboardState, exportMode) {
-        if (exportMode == DashboardPeriodMode.DAILY) {
-            ExportReportRequest(
-                title = "Laporan Harian",
-                periodLabel = dashboardState.dateLabel,
-                fileBaseName = TransactionReportExporter.buildExportFileBaseName(dashboardState.dateLabel),
-                transactions = dashboardState.dailyTransactions,
-                totalIncome = dashboardState.dailyTotalIncome,
-                totalExpense = dashboardState.dailyTotalExpense,
-                netBalance = dashboardState.dailyNetBalance
-            )
-        } else {
-            ExportReportRequest(
-                title = "Laporan Bulanan",
-                periodLabel = dashboardState.monthLabel,
-                fileBaseName = TransactionReportExporter.buildExportFileBaseName(dashboardState.monthLabel),
-                transactions = dashboardState.monthTransactions,
-                totalIncome = dashboardState.totalIncome,
-                totalExpense = dashboardState.totalExpense,
-                netBalance = dashboardState.netBalance
-            )
-        }
-    }
-    val hasData = activeRequest.transactions.isNotEmpty()
+    val displayName = userPreferences.userName.trim().ifBlank { "Pengguna Niteni" }
+    val lastBackupSubtitle = userPreferences.lastBackupMillis?.let { millis ->
+        "Terakhir: ${DateMetricsCalculator.formatBackupTimestampId(millis)}"
+    } ?: "Lokal & Google Drive · Belum dicadangkan"
 
     LazyColumn(
         modifier = modifier
@@ -147,17 +141,20 @@ fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Unduh laporan keuangan & kelola preferensi Niteni",
+                    text = "Kelola profil, privasi, kategori, laporan & cadangan data",
                     style = MaterialTheme.typography.bodySmall,
                     color = NiteniInkSecondary
                 )
             }
         }
 
-        // Maroon Brand Showcase Card with logo_niteni_putih & Cute Smiling Mascot
+        // Hero Profile & Brand Card
         item {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .clickable { showEditProfileDialog = true },
                 shape = RoundedCornerShape(28.dp),
                 color = NiteniMaroon,
                 shadowElevation = 3.dp
@@ -189,42 +186,43 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .padding(9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.logo_niteni_putih),
-                                    contentDescription = "Logo Niteni Putih",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
+                            UserAvatarBadge(
+                                photoPath = userPreferences.profilePhotoPath,
+                                photoVersion = userPreferences.profilePhotoVersion,
+                                size = 56.dp,
+                                onDarkSurface = true
+                            )
                             Spacer(modifier = Modifier.width(14.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Niteni",
+                                    text = displayName,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = Color.White
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Keuangan rapi & terukur",
+                                    text = "Niteni · Versi 1.0.0",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color(0xFFFFE5EC)
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Box(
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.16f))
-                                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                                        .background(Color.White.copy(alpha = 0.18f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
                                     Text(
-                                        text = "Versi 1.0.0",
+                                        text = "Ubah Profil",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White
                                     )
@@ -232,9 +230,11 @@ fun SettingsScreen(
                             }
                         }
 
+                        Spacer(modifier = Modifier.width(8.dp))
+
                         NiteniMascot(
                             mood = MascotMood.HAPPY,
-                            size = 60.dp,
+                            size = 58.dp,
                             onDarkSurface = true
                         )
                     }
@@ -242,183 +242,36 @@ fun SettingsScreen(
             }
         }
 
-        // Export Laporan Section (PDF & Excel moved here)
+        // Section 1: Akun & Tampilan
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                color = NiteniSurface,
-                border = BorderStroke(1.dp, NiteniBorder)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Unduh Laporan",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = NiteniInk
-                            )
-                            Text(
-                                text = "Simpan atau bagikan dalam format PDF & Excel",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NiteniInkSecondary
-                            )
-                        }
-                        if (isExporting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.5.dp,
-                                color = NiteniMaroon
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Period Mode Switcher (Bulanan | Harian)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(CircleShape)
-                            .background(NiteniSurfaceSubtle)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        listOf(DashboardPeriodMode.MONTHLY, DashboardPeriodMode.DAILY).forEach { mode ->
-                            val selected = exportMode == mode
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(CircleShape)
-                                    .background(if (selected) NiteniMaroon else Color.Transparent)
-                                    .clickable { exportMode = mode }
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Laporan ${mode.label}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) Color.White else NiteniInkSecondary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (exportMode == DashboardPeriodMode.DAILY) {
-                        MonthSelectorHeader(
-                            monthLabel = dashboardState.dateLabel,
-                            onPreviousMonth = onPreviousDay,
-                            onNextMonth = onNextDay,
-                            onLabelClick = { showDatePicker = true },
-                            previousContentDescription = "Hari sebelumnya",
-                            nextContentDescription = "Hari berikutnya"
-                        )
+            SettingsSectionLabel("Akun & Tampilan")
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsGroupCard {
+                SettingsMenuRow(
+                    icon = Icons.Rounded.Person,
+                    iconBg = NiteniMaroonSoft,
+                    iconTint = NiteniMaroon,
+                    title = "Profil & Foto",
+                    subtitle = if (userPreferences.userName.isNotBlank()) {
+                        "Sapaan: Halo, ${userPreferences.userName}"
                     } else {
-                        MonthSelectorHeader(
-                            monthLabel = dashboardState.monthLabel,
-                            onPreviousMonth = onPreviousMonth,
-                            onNextMonth = onNextMonth
-                        )
-                    }
+                        "Atur nama sapaan & foto profil lokal"
+                    },
+                    onClick = { showEditProfileDialog = true }
+                )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(
+                    color = NiteniDivider,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
 
-                    // Live Preview Summary Bar
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = NiteniCanvas,
-                        border = BorderStroke(1.dp, NiteniBorder)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (hasData) {
-                                    "${activeRequest.transactions.size} transaksi siap diunduh"
-                                } else {
-                                    "Belum ada transaksi pada periode ini"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (hasData) NiteniInk else NiteniInkMuted
-                            )
-                            if (hasData) {
-                                Text(
-                                    text = CurrencyFormatter.formatRupiah(activeRequest.netBalance),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = NiteniMaroon
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // PDF Card
-                    ExportActionCard(
-                        title = "Download PDF",
-                        subtitle = "Laporan rapi siap baca & cetak (.pdf)",
-                        icon = Icons.Rounded.PictureAsPdf,
-                        iconTint = NiteniMaroon,
-                        iconBg = NiteniMaroonSoft,
-                        primaryLabel = "Simpan PDF",
-                        enabled = hasData && !isExporting,
-                        onSaveClick = { onSaveReport(activeRequest, ExportFormat.PDF) },
-                        onShareClick = { onShareReport(activeRequest, ExportFormat.PDF) }
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Excel Card
-                    ExportActionCard(
-                        title = "Download Excel (.xlsx)",
-                        subtitle = "Tabel data untuk Microsoft Excel & Sheets",
-                        icon = Icons.Rounded.TableChart,
-                        iconTint = NiteniIncome,
-                        iconBg = NiteniIncomeSoft,
-                        primaryLabel = "Simpan Excel",
-                        enabled = hasData && !isExporting,
-                        onSaveClick = { onSaveReport(activeRequest, ExportFormat.EXCEL) },
-                        onShareClick = { onShareReport(activeRequest, ExportFormat.EXCEL) }
-                    )
-                }
-            }
-        }
-
-        // Preferensi & Info Section (Ref 2 layered card style)
-        item {
-            Text(
-                text = "Preferensi & Informasi",
-                style = MaterialTheme.typography.headlineSmall,
-                color = NiteniInk
-            )
-        }
-
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = NiteniSurface,
-                border = BorderStroke(1.dp, NiteniBorder)
-            ) {
+                // Mode Privasi Toggle Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .clickable { onTogglePrivacyMode(!userPreferences.isPrivacyMode) }
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -428,8 +281,67 @@ fun SettingsScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(NiteniLavenderSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VisibilityOff,
+                                contentDescription = null,
+                                tint = NiteniLavender,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Mode Privasi",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = NiteniInk
+                            )
+                            Text(
+                                text = "Sembunyikan saldo & nominal transaksi",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NiteniInkSecondary
+                            )
+                        }
+                    }
+
+                    Switch(
+                        checked = userPreferences.isPrivacyMode,
+                        onCheckedChange = onTogglePrivacyMode,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = NiteniMaroon,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = NiteniBorder
+                        )
+                    )
+                }
+
+                HorizontalDivider(
+                    color = NiteniDivider,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Mode Beranda Switcher Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
                                 .background(NiteniApricotSoft),
                             contentAlignment = Alignment.Center
                         ) {
@@ -484,201 +396,448 @@ fun SettingsScreen(
             }
         }
 
+        // Section 2: Kelola & Laporan
         item {
-            SettingsInfoCard(
-                icon = Icons.Rounded.Category,
-                iconBg = NiteniLavenderSoft,
-                iconTint = NiteniLavender,
-                title = "Ringkasan Data",
-                subtitle = "$categoryCount kategori aktif · ${dashboardState.monthTransactions.size} transaksi di ${dashboardState.monthLabel}"
-            )
+            SettingsSectionLabel("Kelola & Laporan")
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsGroupCard {
+                SettingsMenuRow(
+                    icon = Icons.Rounded.Category,
+                    iconBg = NiteniLavenderSoft,
+                    iconTint = NiteniLavender,
+                    title = "Kelola Kategori",
+                    subtitle = "$categoryCount kategori aktif · Tambah, ubah & hapus",
+                    onClick = onOpenManageCategories
+                )
+
+                HorizontalDivider(
+                    color = NiteniDivider,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                SettingsMenuRow(
+                    icon = Icons.Rounded.PictureAsPdf,
+                    iconBg = NiteniMaroonSoft,
+                    iconTint = NiteniMaroon,
+                    title = "Unduh Laporan",
+                    subtitle = "Simpan atau bagikan laporan PDF & Excel",
+                    onClick = onOpenExportReport
+                )
+            }
         }
 
+        // Section 3: Cadangan & Data
         item {
-            SettingsInfoCard(
-                icon = Icons.Rounded.Lock,
-                iconBg = NiteniIncomeSoft,
-                iconTint = NiteniIncome,
-                title = "Penyimpanan Lokal & Privat",
-                subtitle = "Semua catatan keuangan tersimpan 100% offline dan aman di perangkatmu."
-            )
+            SettingsSectionLabel("Cadangan & Data")
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsGroupCard {
+                SettingsMenuRow(
+                    icon = Icons.Rounded.CloudUpload,
+                    iconBg = NiteniIncomeSoft,
+                    iconTint = NiteniIncome,
+                    title = "Backup & Restore JSON",
+                    subtitle = lastBackupSubtitle,
+                    onClick = onOpenBackupRestore
+                )
+
+                HorizontalDivider(
+                    color = NiteniDivider,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                SettingsMenuRow(
+                    icon = Icons.Rounded.DeleteForever,
+                    iconBg = NiteniExpenseSoft,
+                    iconTint = NiteniDanger,
+                    title = "Hapus Semua Data",
+                    subtitle = "Reset seluruh transaksi ke kondisi awal",
+                    titleColor = NiteniDanger,
+                    onClick = { showDeleteAllDialog = true }
+                )
+            }
+        }
+
+        // Section 4: Informasi
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = NiteniSurface,
+                border = BorderStroke(1.dp, NiteniBorder)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(NiteniIncomeSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = NiteniIncome,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Penyimpanan Lokal & Privat",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = NiteniInk
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$categoryCount kategori · $totalTransactionCount total transaksi tersimpan aman di perangkatmu.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NiteniInkSecondary
+                        )
+                    }
+                }
+            }
         }
     }
 
-    if (showDatePicker) {
-        NiteniDatePickerDialog(
-            initialDate = dashboardState.selectedDate,
-            onDismiss = { showDatePicker = false },
-            onConfirm = onSelectDate
+    if (showEditProfileDialog) {
+        EditProfileDialog(
+            currentName = userPreferences.userName,
+            photoPath = userPreferences.profilePhotoPath,
+            photoVersion = userPreferences.profilePhotoVersion,
+            onDismiss = { showEditProfileDialog = false },
+            onPickPhoto = onPickProfilePhoto,
+            onRemovePhoto = onRemoveProfilePhoto,
+            onSaveName = { newName ->
+                onUpdateUserName(newName)
+                showEditProfileDialog = false
+            }
+        )
+    }
+
+    if (showDeleteAllDialog) {
+        DeleteAllDataConfirmDialog(
+            totalTransactionCount = totalTransactionCount,
+            onDismiss = { showDeleteAllDialog = false },
+            onConfirmDeleteAll = {
+                showDeleteAllDialog = false
+                onDeleteAllData()
+            }
         )
     }
 }
 
 @Composable
-private fun ExportActionCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    iconTint: Color,
-    iconBg: Color,
-    primaryLabel: String,
-    enabled: Boolean,
-    onSaveClick: () -> Unit,
-    onShareClick: () -> Unit
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = NiteniInkSecondary,
+        modifier = Modifier.padding(start = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsGroupCard(
+    content: @Composable () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = NiteniCanvas,
+        shape = RoundedCornerShape(24.dp),
+        color = NiteniSurface,
         border = BorderStroke(1.dp, NiteniBorder)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(iconBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = NiteniInk,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NiteniInkSecondary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onSaveClick,
-                    enabled = enabled,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NiteniMaroon,
-                        contentColor = Color.White,
-                        disabledContainerColor = NiteniSurfaceSubtle,
-                        disabledContentColor = NiteniInkMuted
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = primaryLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (enabled) Color.White else NiteniInkMuted
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onShareClick,
-                    enabled = enabled,
-                    shape = CircleShape,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (enabled) NiteniMaroon.copy(alpha = 0.35f) else NiteniSurfaceSubtle
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = NiteniSurface,
-                        contentColor = NiteniMaroon,
-                        disabledContentColor = NiteniInkMuted
-                    ),
-                    modifier = Modifier.weight(0.85f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Bagikan",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (enabled) NiteniMaroon else NiteniInkMuted
-                    )
-                }
-            }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            content()
         }
     }
 }
 
 @Composable
-private fun SettingsInfoCard(
+private fun SettingsMenuRow(
     icon: ImageVector,
     iconBg: Color,
     iconTint: Color,
     title: String,
-    subtitle: String
+    subtitle: String,
+    titleColor: Color = NiteniInk,
+    onClick: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = NiteniSurface,
-        border = BorderStroke(1.dp, NiteniBorder)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(40.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = titleColor
+            )
+            Spacer(modifier = Modifier.height(1.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = NiteniInkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = NiteniInkMuted,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun EditProfileDialog(
+    currentName: String,
+    photoPath: String?,
+    photoVersion: Long,
+    onDismiss: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
+    onSaveName: (String) -> Unit
+) {
+    var nameInput by remember(currentName) { mutableStateOf(currentName) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NiteniSurface,
+        shape = RoundedCornerShape(26.dp),
+        title = {
+            Text(
+                text = "Profil Pengguna",
+                style = MaterialTheme.typography.headlineSmall,
+                color = NiteniInk
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                UserAvatarBadge(
+                    photoPath = photoPath,
+                    photoVersion = photoVersion,
+                    size = 84.dp,
+                    onDarkSurface = false,
+                    onClick = onPickPhoto
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = onPickPhoto,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, NiteniMaroon.copy(alpha = 0.4f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = NiteniMaroon
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhotoCamera,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (photoPath != null) "Ganti Foto" else "Pilih Foto",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+
+                    if (photoPath != null) {
+                        TextButton(onClick = onRemovePhoto) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = NiteniDanger,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Hapus",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NiteniDanger
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Nama Sapaan",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NiteniInkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { if (it.length <= 32) nameInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                text = "Kosongkan untuk default \"Niteni\"",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = NiteniInkMuted
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = NiteniMaroon,
+                            unfocusedBorderColor = NiteniBorder
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSaveName(nameInput) },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NiteniMaroon,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Simpan", color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", color = NiteniInkSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun DeleteAllDataConfirmDialog(
+    totalTransactionCount: Int,
+    onDismiss: () -> Unit,
+    onConfirmDeleteAll: () -> Unit
+) {
+    var isConfirmed by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NiteniSurface,
+        shape = RoundedCornerShape(26.dp),
+        icon = {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(iconBg),
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(NiteniExpenseSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = Icons.Rounded.WarningAmber,
                     contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
+                    tint = NiteniDanger,
+                    modifier = Modifier.size(26.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+        },
+        title = {
+            Text(
+                text = "Hapus Semua Data?",
+                style = MaterialTheme.typography.headlineSmall,
+                color = NiteniInk
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = NiteniInk
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Seluruh $totalTransactionCount catatan transaksi akan dihapus permanen dan kategori dikembalikan ke bawaan awal. Disarankan melakukan Backup JSON terlebih dahulu.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = NiteniInkSecondary
                 )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { isConfirmed = !isConfirmed }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = isConfirmed,
+                        onCheckedChange = { isConfirmed = it },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = NiteniDanger,
+                            checkmarkColor = Color.White
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Saya paham data yang dihapus tidak dapat dikembalikan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = NiteniInk
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmDeleteAll,
+                enabled = isConfirmed,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NiteniDanger,
+                    contentColor = Color.White,
+                    disabledContainerColor = NiteniSurfaceSubtle,
+                    disabledContentColor = NiteniInkMuted
+                )
+            ) {
+                Text(
+                    text = "Hapus Semua",
+                    color = if (isConfirmed) Color.White else NiteniInkMuted
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", color = NiteniInkSecondary)
             }
         }
-    }
+    )
 }

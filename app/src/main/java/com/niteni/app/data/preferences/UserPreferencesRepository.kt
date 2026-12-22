@@ -1,0 +1,97 @@
+package com.niteni.app.data.preferences
+
+import android.content.Context
+import com.niteni.app.ui.viewmodel.DashboardPeriodMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class UserPreferences(
+    val userName: String = "",
+    val profilePhotoPath: String? = null,
+    val profilePhotoVersion: Long = 0L,
+    val isPrivacyMode: Boolean = false,
+    val defaultPeriodMode: DashboardPeriodMode = DashboardPeriodMode.DAILY,
+    val lastBackupMillis: Long? = null
+)
+
+class UserPreferencesRepository(context: Context) {
+
+    private val prefs = context.applicationContext.getSharedPreferences(
+        PREFS_NAME,
+        Context.MODE_PRIVATE
+    )
+
+    private val _preferences = MutableStateFlow(readFromPrefs())
+    val preferences: StateFlow<UserPreferences> = _preferences.asStateFlow()
+
+    private fun readFromPrefs(): UserPreferences {
+        val periodName = prefs.getString(KEY_DEFAULT_PERIOD_MODE, DashboardPeriodMode.DAILY.name)
+        val periodMode = runCatching {
+            DashboardPeriodMode.valueOf(periodName ?: DashboardPeriodMode.DAILY.name)
+        }.getOrDefault(DashboardPeriodMode.DAILY)
+
+        val backupMillisRaw = prefs.getLong(KEY_LAST_BACKUP_MILLIS, -1L)
+        val lastBackup = if (backupMillisRaw > 0L) backupMillisRaw else null
+
+        return UserPreferences(
+            userName = prefs.getString(KEY_USER_NAME, "") ?: "",
+            profilePhotoPath = prefs.getString(KEY_PROFILE_PHOTO_PATH, null)?.takeIf { it.isNotBlank() },
+            profilePhotoVersion = prefs.getLong(KEY_PROFILE_PHOTO_VERSION, 0L),
+            isPrivacyMode = prefs.getBoolean(KEY_PRIVACY_MODE, false),
+            defaultPeriodMode = periodMode,
+            lastBackupMillis = lastBackup
+        )
+    }
+
+    fun setUserName(name: String) {
+        val clean = name.trim().take(32)
+        prefs.edit().putString(KEY_USER_NAME, clean).apply()
+        _preferences.update { it.copy(userName = clean) }
+    }
+
+    fun setProfilePhoto(path: String?) {
+        val cleanPath = path?.takeIf { it.isNotBlank() }
+        val version = System.currentTimeMillis()
+        prefs.edit()
+            .putString(KEY_PROFILE_PHOTO_PATH, cleanPath)
+            .putLong(KEY_PROFILE_PHOTO_VERSION, version)
+            .apply()
+        _preferences.update {
+            it.copy(
+                profilePhotoPath = cleanPath,
+                profilePhotoVersion = version
+            )
+        }
+    }
+
+    fun setPrivacyMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PRIVACY_MODE, enabled).apply()
+        _preferences.update { it.copy(isPrivacyMode = enabled) }
+    }
+
+    fun togglePrivacyMode() {
+        setPrivacyMode(!_preferences.value.isPrivacyMode)
+    }
+
+    fun setDefaultPeriodMode(mode: DashboardPeriodMode) {
+        prefs.edit().putString(KEY_DEFAULT_PERIOD_MODE, mode.name).apply()
+        _preferences.update { it.copy(defaultPeriodMode = mode) }
+    }
+
+    fun setLastBackupMillis(millis: Long?) {
+        prefs.edit().putLong(KEY_LAST_BACKUP_MILLIS, millis ?: -1L).apply()
+        _preferences.update { it.copy(lastBackupMillis = millis) }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "niteni_user_prefs"
+        private const val KEY_USER_NAME = "user_name"
+        private const val KEY_PROFILE_PHOTO_PATH = "profile_photo_path"
+        private const val KEY_PROFILE_PHOTO_VERSION = "profile_photo_version"
+        private const val KEY_PRIVACY_MODE = "privacy_mode"
+        private const val KEY_DEFAULT_PERIOD_MODE = "default_period_mode"
+        private const val KEY_LAST_BACKUP_MILLIS = "last_backup_millis"
+    }
+}

@@ -2,6 +2,7 @@ package com.niteni.app.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +60,8 @@ fun SummaryBentoCard(
     dailyExpenseAverage: Long,
     dailyIncomeAverage: Long,
     dailyDivisorInfo: DailyDivisorInfo,
+    isPrivacyMode: Boolean = false,
+    onTogglePrivacyMode: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val mood = when {
@@ -96,13 +101,22 @@ fun SummaryBentoCard(
                     )
                 }
 
-                Text(
-                    text = dailyDivisorInfo.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFFFDCE5),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = dailyDivisorInfo.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFFFDCE5),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    PrivacyEyeButton(
+                        isPrivacyMode = isPrivacyMode,
+                        onToggle = onTogglePrivacyMode
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -114,7 +128,7 @@ fun SummaryBentoCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = CurrencyFormatter.formatRupiah(netBalance),
+                        text = CurrencyFormatter.formatRupiahMasked(netBalance, isPrivacyMode),
                         style = MaterialTheme.typography.displaySmall,
                         color = Color.White,
                         maxLines = 1,
@@ -145,8 +159,8 @@ fun SummaryBentoCard(
             ) {
                 HeroMetricSubCard(
                     label = "Pengeluaran",
-                    totalText = CurrencyFormatter.formatRupiah(totalExpense),
-                    subText = "${CurrencyFormatter.formatRupiah(dailyExpenseAverage)} / hari",
+                    totalText = CurrencyFormatter.formatRupiahMasked(totalExpense, isPrivacyMode),
+                    subText = "${CurrencyFormatter.formatRupiahMasked(dailyExpenseAverage, isPrivacyMode)} / hari",
                     accentColor = NiteniExpense,
                     softTint = NiteniExpenseSoft,
                     icon = Icons.Rounded.TrendingDown,
@@ -155,8 +169,8 @@ fun SummaryBentoCard(
 
                 HeroMetricSubCard(
                     label = "Pemasukan",
-                    totalText = CurrencyFormatter.formatRupiah(totalIncome),
-                    subText = "${CurrencyFormatter.formatRupiah(dailyIncomeAverage)} / hari",
+                    totalText = CurrencyFormatter.formatRupiahMasked(totalIncome, isPrivacyMode),
+                    subText = "${CurrencyFormatter.formatRupiahMasked(dailyIncomeAverage, isPrivacyMode)} / hari",
                     accentColor = NiteniIncome,
                     softTint = NiteniIncomeSoft,
                     icon = Icons.Rounded.TrendingUp,
@@ -176,6 +190,8 @@ fun DailySummaryBentoCard(
     expenseCount: Int,
     incomeCount: Int,
     totalCount: Int,
+    isPrivacyMode: Boolean = false,
+    onTogglePrivacyMode: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val mood = when {
@@ -215,17 +231,26 @@ fun DailySummaryBentoCard(
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(NiteniApricot.copy(alpha = 0.24f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "$totalCount transaksi",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFFF1E2),
-                        fontWeight = FontWeight.SemiBold
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(NiteniApricot.copy(alpha = 0.24f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "$totalCount transaksi",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFFF1E2),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    PrivacyEyeButton(
+                        isPrivacyMode = isPrivacyMode,
+                        onToggle = onTogglePrivacyMode
                     )
                 }
             }
@@ -239,8 +264,9 @@ fun DailySummaryBentoCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = CurrencyFormatter.formatRupiah(
-                            netBalance,
+                        text = CurrencyFormatter.formatRupiahMasked(
+                            amount = netBalance,
+                            isHidden = isPrivacyMode,
                             showPlusForPositive = netBalance > 0L
                         ),
                         style = MaterialTheme.typography.displaySmall,
@@ -273,7 +299,7 @@ fun DailySummaryBentoCard(
             ) {
                 HeroMetricSubCard(
                     label = "Pengeluaran",
-                    totalText = CurrencyFormatter.formatRupiah(totalExpense),
+                    totalText = CurrencyFormatter.formatRupiahMasked(totalExpense, isPrivacyMode),
                     subText = "$expenseCount catatan keluar",
                     accentColor = NiteniExpense,
                     softTint = NiteniExpenseSoft,
@@ -283,7 +309,7 @@ fun DailySummaryBentoCard(
 
                 HeroMetricSubCard(
                     label = "Pemasukan",
-                    totalText = CurrencyFormatter.formatRupiah(totalIncome),
+                    totalText = CurrencyFormatter.formatRupiahMasked(totalIncome, isPrivacyMode),
                     subText = "$incomeCount catatan masuk",
                     accentColor = NiteniIncome,
                     softTint = NiteniIncomeSoft,
@@ -292,6 +318,28 @@ fun DailySummaryBentoCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PrivacyEyeButton(
+    isPrivacyMode: Boolean,
+    onToggle: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.16f))
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (isPrivacyMode) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+            contentDescription = if (isPrivacyMode) "Tampilkan saldo" else "Sembunyikan saldo",
+            tint = Color.White,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
 

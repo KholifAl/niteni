@@ -37,6 +37,7 @@ import com.niteni.app.util.CurrencyFormatter
 fun TransactionRowItem(
     item: TransactionWithCategory,
     onClick: () -> Unit,
+    isPrivacyMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val tx = item.transaction
@@ -45,10 +46,10 @@ fun TransactionRowItem(
     val icon = CategoryCatalog.resolveIcon(category?.iconName)
 
     val isExpense = tx.type == TransactionType.EXPENSE
-    val amountText = if (isExpense) {
-        "-${CurrencyFormatter.formatRupiah(tx.amount)}"
-    } else {
-        CurrencyFormatter.formatRupiah(tx.amount, showPlusForPositive = true)
+    val amountText = when {
+        isPrivacyMode -> CurrencyFormatter.MASKED_RUPIAH
+        isExpense -> "-${CurrencyFormatter.formatRupiah(tx.amount)}"
+        else -> CurrencyFormatter.formatRupiah(tx.amount, showPlusForPositive = true)
     }
 
     val subtitle = buildString {

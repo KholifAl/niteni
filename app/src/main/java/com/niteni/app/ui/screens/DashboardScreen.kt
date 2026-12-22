@@ -58,6 +58,7 @@ import com.niteni.app.ui.components.NiteniDatePickerDialog
 import com.niteni.app.ui.components.NiteniMascot
 import com.niteni.app.ui.components.SummaryBentoCard
 import com.niteni.app.ui.components.TransactionRowItem
+import com.niteni.app.ui.components.UserAvatarBadge
 import com.niteni.app.ui.theme.NiteniApricotSoft
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
@@ -77,6 +78,7 @@ import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.DashboardPeriodMode
 import com.niteni.app.ui.viewmodel.DashboardUiState
+import com.niteni.app.ui.viewmodel.DayActivityIndicator
 import com.niteni.app.util.DateMetricsCalculator
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -98,6 +100,8 @@ fun DashboardScreen(
     onQuickAddClick: (TransactionType) -> Unit,
     onOpenAnalyticsClick: () -> Unit,
     onTransactionClick: (TransactionWithCategory) -> Unit,
+    onTogglePrivacyMode: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
@@ -140,32 +144,19 @@ fun DashboardScreen(
                             color = NiteniInkSecondary
                         )
                         Text(
-                            text = "Halo, Niteni",
+                            text = "Halo, ${state.userName.trim().ifBlank { "Niteni" }}",
                             style = MaterialTheme.typography.headlineLarge,
                             color = NiteniInk
                         )
                     }
 
-                    // Logo warna.png fits cleanly on warm cream/white surfaces
-                    Surface(
-                        shape = CircleShape,
-                        color = NiteniSurface,
-                        border = BorderStroke(1.dp, NiteniBorder),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier.size(46.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(8.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.logo_niteni_warna),
-                                contentDescription = "Logo Niteni",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    }
+                    UserAvatarBadge(
+                        photoPath = state.profilePhotoPath,
+                        photoVersion = state.profilePhotoVersion,
+                        size = 46.dp,
+                        onDarkSurface = false,
+                        onClick = onProfileClick
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -224,9 +215,10 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 if (state.periodMode == DashboardPeriodMode.DAILY) {
-                    // 7-Day Interactive Calendar Strip (inspired by Reference 2)
+                    // 7-Day Interactive Calendar Strip with Activity Dots
                     WeeklyDateStrip(
                         selectedDate = state.selectedDate,
+                        activityIndicators = state.weekActivityIndicators,
                         onSelectDate = onSelectDate
                     )
 
@@ -262,7 +254,9 @@ fun DashboardScreen(
                     totalIncome = state.dailyTotalIncome,
                     expenseCount = expenseCount,
                     incomeCount = incomeCount,
-                    totalCount = state.dailyTransactions.size
+                    totalCount = state.dailyTransactions.size,
+                    isPrivacyMode = state.isPrivacyMode,
+                    onTogglePrivacyMode = onTogglePrivacyMode
                 )
             } else {
                 SummaryBentoCard(
@@ -271,7 +265,9 @@ fun DashboardScreen(
                     totalIncome = state.totalIncome,
                     dailyExpenseAverage = state.dailyExpenseAverage,
                     dailyIncomeAverage = state.dailyIncomeAverage,
-                    dailyDivisorInfo = state.dailyDivisorInfo
+                    dailyDivisorInfo = state.dailyDivisorInfo,
+                    isPrivacyMode = state.isPrivacyMode,
+                    onTogglePrivacyMode = onTogglePrivacyMode
                 )
             }
         }
@@ -373,7 +369,8 @@ fun DashboardScreen(
                             state.dailyTransactions.forEachIndexed { index, tx ->
                                 TransactionRowItem(
                                     item = tx,
-                                    onClick = { onTransactionClick(tx) }
+                                    onClick = { onTransactionClick(tx) },
+                                    isPrivacyMode = state.isPrivacyMode
                                 )
                                 if (index < state.dailyTransactions.lastIndex) {
                                     HorizontalDivider(
@@ -442,7 +439,8 @@ fun DashboardScreen(
                         item = summary,
                         onClick = {
                             summary.category?.id?.let(onCategoryClick)
-                        }
+                        },
+                        isPrivacyMode = state.isPrivacyMode
                     )
                 }
             }
@@ -461,6 +459,7 @@ fun DashboardScreen(
 @Composable
 private fun WeeklyDateStrip(
     selectedDate: LocalDate,
+    activityIndicators: Map<LocalDate, DayActivityIndicator>,
     onSelectDate: (LocalDate) -> Unit
 ) {
     val today = remember { LocalDate.now() }
@@ -477,6 +476,7 @@ private fun WeeklyDateStrip(
             val date = weekStart.plusDays(i.toLong())
             val isSelected = date == selectedDate
             val isToday = date == today
+            val indicator = activityIndicators[date]
 
             Column(
                 modifier = Modifier
@@ -525,6 +525,29 @@ private fun WeeklyDateStrip(
                             else -> NiteniInk
                         }
                     )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.height(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (indicator?.hasExpense == true) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(NiteniExpense)
+                        )
+                    }
+                    if (indicator?.hasIncome == true) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(NiteniIncome)
+                        )
+                    }
                 }
             }
         }

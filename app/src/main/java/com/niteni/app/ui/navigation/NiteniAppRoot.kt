@@ -2,6 +2,7 @@ package com.niteni.app.ui.navigation
 
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
@@ -28,6 +29,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -37,6 +41,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,20 +68,30 @@ import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
 import com.niteni.app.ui.components.AddTransactionBottomSheet
 import com.niteni.app.ui.screens.AnalyticsScreen
+import com.niteni.app.ui.screens.BackupRestoreScreen
 import com.niteni.app.ui.screens.CategoryDetailScreen
+import com.niteni.app.ui.screens.CategoryManagementScreen
 import com.niteni.app.ui.screens.DashboardScreen
+import com.niteni.app.ui.screens.ExportReportScreen
 import com.niteni.app.ui.screens.SettingsScreen
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
+import com.niteni.app.ui.theme.NiteniIncome
+import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
+import com.niteni.app.ui.theme.NiteniInkSecondary
 import com.niteni.app.ui.theme.NiteniMaroon
 import com.niteni.app.ui.theme.NiteniMaroonSoft
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.viewmodel.CategoryDetailUiState
 import com.niteni.app.ui.viewmodel.DashboardPeriodMode
 import com.niteni.app.ui.viewmodel.NiteniViewModel
+import com.niteni.app.util.DateMetricsCalculator
 import com.niteni.app.util.ExportFormat
 import com.niteni.app.util.ExportReportRequest
+import com.niteni.app.util.NiteniBackupManager
+import com.niteni.app.util.NiteniBackupPayload
+import com.niteni.app.util.ProfilePhotoStorage
 import com.niteni.app.util.TransactionReportExporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,6 +103,9 @@ private object NiteniRoutes {
     const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
     const val CATEGORY_DETAIL = "category_detail/{categoryId}"
+    const val EXPORT_REPORT = "export_report"
+    const val MANAGE_CATEGORIES = "manage_categories"
+    const val BACKUP_RESTORE = "backup_restore"
 
     fun categoryDetail(categoryId: Long): String = "category_detail/$categoryId"
 }
@@ -114,6 +132,9 @@ fun NiteniAppRoot(
     val analyticsState by viewModel.analyticsState.collectAsStateWithLifecycle()
     val allCategories by viewModel.allCategories.collectAsStateWithLifecycle()
     val historySuggestions by viewModel.historySuggestions.collectAsStateWithLifecycle()
+    val userPreferences by viewModel.userPreferencesState.collectAsStateWithLifecycle()
+    val categoryTransactionCounts by viewModel.categoryTransactionCounts.collectAsStateWithLifecycle()
+    val totalTransactionCount by viewModel.totalTransactionCount.collectAsStateWithLifecycle()
 
     var showAddSheet by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<TransactionWithCategory?>(null) }
@@ -123,6 +144,8 @@ fun NiteniAppRoot(
 
     var pendingSaveRequest by remember { mutableStateOf<ExportReportRequest?>(null) }
     var isExporting by remember { mutableStateOf(false) }
+    var isBackupBusy by remember { mutableStateOf(false) }
+    var pendingRestorePayload by remember { mutableStateOf<NiteniBackupPayload?>(null) }
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -170,6 +193,106 @@ fun NiteniAppRoot(
         writeToSelectedUri(uri, ExportFormat.EXCEL)
     }
 
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                ProfilePhotoStorage.saveProfilePhoto(context, uri)
+            }
+            if (savedPath != null) {
+                viewModel.updateProfilePhoto(savedPath)
+                snackbarHostState.showSnackbar("Foto profil berhasil diperbarui")
+            } else {
+                snackbarHostState.showSnackbar("Gagal memproses foto profil")
+            }
+        }
+    }
+
+    val backupSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            isBackupBusy = true
+            val result = runCatching {
+                val json = withContext(Dispatchers.IO) { viewModel.generateBackupJson() }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("Tidak dapat membuka file tujuan")
+                }
+            }
+            isBackupBusy = false
+            if (result.isSuccess) {
+                viewModel.recordBackupCompleted()
+                snackbarHostState.showSnackbar("Backup JSON berhasil disimpan")
+            } else {
+                snackbarHostState.showSnackbar("Gagal menyimpan backup JSON")
+            }
+        }
+    }
+
+    val backupRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            isBackupBusy = true
+            val parseResult = runCatching {
+                val content = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        it.readText()
+                    } ?: error("Tidak dapat membaca file")
+                }
+                NiteniBackupManager.decodeFromJson(content).getOrThrow()
+            }
+            isBackupBusy = false
+            parseResult.onSuccess { payload ->
+                pendingRestorePayload = payload
+            }.onFailure { err ->
+                snackbarHostState.showSnackbar(err.message ?: "File backup JSON tidak valid")
+            }
+        }
+    }
+
+    fun launchBackupToGoogleDrive() {
+        coroutineScope.launch {
+            isBackupBusy = true
+            val result = runCatching {
+                val json = withContext(Dispatchers.IO) { viewModel.generateBackupJson() }
+                val fileName = NiteniBackupManager.buildBackupFileName()
+                val uri = withContext(Dispatchers.IO) {
+                    NiteniBackupManager.writeBackupToCacheForSharing(context, json, fileName)
+                }
+                val baseIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, fileName)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val driveIntent = Intent(baseIntent).apply {
+                    setPackage("com.google.android.apps.docs")
+                }
+                val launchedDirectDrive = runCatching {
+                    context.startActivity(driveIntent)
+                }.isSuccess
+                if (!launchedDirectDrive) {
+                    context.startActivity(
+                        Intent.createChooser(baseIntent, "Simpan Backup ke Google Drive")
+                    )
+                }
+            }
+            isBackupBusy = false
+            if (result.isSuccess) {
+                viewModel.recordBackupCompleted()
+            } else {
+                snackbarHostState.showSnackbar("Gagal menyiapkan backup ke Google Drive")
+            }
+        }
+    }
+
     fun launchSaveToDevice(request: ExportReportRequest, format: ExportFormat) {
         pendingSaveRequest = request
         val fileName = "${request.fileBaseName}.${format.extension}"
@@ -213,6 +336,10 @@ fun NiteniAppRoot(
         currentRoute == NiteniRoutes.ANALYTICS ||
         currentRoute == NiteniRoutes.SETTINGS
 
+    val showFab = currentRoute == NiteniRoutes.DASHBOARD ||
+        currentRoute == NiteniRoutes.ANALYTICS ||
+        currentRoute?.startsWith("category_detail") == true
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = NiteniCanvas,
@@ -227,7 +354,7 @@ fun NiteniAppRoot(
             }
         },
         floatingActionButton = {
-            if (currentRoute != NiteniRoutes.SETTINGS) {
+            if (showFab) {
                 FloatingActionButton(
                     onClick = {
                         editingTransaction = null
@@ -311,7 +438,9 @@ fun NiteniAppRoot(
                         prefillCategoryName = tx.category?.name
                         prefillType = tx.transaction.type
                         showAddSheet = true
-                    }
+                    },
+                    onTogglePrivacyMode = viewModel::togglePrivacyMode,
+                    onProfileClick = { navigateTopLevel(NiteniRoutes.SETTINGS) }
                 )
             }
 
@@ -333,7 +462,9 @@ fun NiteniAppRoot(
                         prefillCategoryName = tx.category?.name
                         prefillType = tx.transaction.type
                         showAddSheet = true
-                    }
+                    },
+                    onSearchQueryChange = viewModel::setMutationSearchQuery,
+                    onClearSearchQuery = viewModel::clearMutationSearchQuery
                 )
             }
 
@@ -344,9 +475,77 @@ fun NiteniAppRoot(
             ) {
                 SettingsScreen(
                     dashboardState = dashboardState,
+                    userPreferences = userPreferences,
                     categoryCount = allCategories.size,
-                    isExporting = isExporting,
+                    totalTransactionCount = totalTransactionCount,
                     onSelectDefaultPeriodMode = viewModel::setDashboardPeriodMode,
+                    onTogglePrivacyMode = viewModel::setPrivacyMode,
+                    onUpdateUserName = { newName ->
+                        viewModel.updateUserName(newName)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Profil berhasil disimpan")
+                        }
+                    },
+                    onPickProfilePhoto = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onRemoveProfilePhoto = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                ProfilePhotoStorage.deleteProfilePhoto(context)
+                            }
+                            viewModel.updateProfilePhoto(null)
+                            snackbarHostState.showSnackbar("Foto profil dihapus")
+                        }
+                    },
+                    onOpenManageCategories = {
+                        navController.navigate(NiteniRoutes.MANAGE_CATEGORIES)
+                    },
+                    onOpenExportReport = {
+                        navController.navigate(NiteniRoutes.EXPORT_REPORT)
+                    },
+                    onOpenBackupRestore = {
+                        navController.navigate(NiteniRoutes.BACKUP_RESTORE)
+                    },
+                    onDeleteAllData = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                viewModel.deleteAllData()
+                            }
+                            snackbarHostState.showSnackbar("Semua data transaksi berhasil dihapus")
+                        }
+                    }
+                )
+            }
+
+            composable(
+                route = NiteniRoutes.EXPORT_REPORT,
+                enterTransition = {
+                    slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(260)
+                    ) + fadeIn(tween(200))
+                },
+                exitTransition = {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(240)
+                    ) + fadeOut(tween(180))
+                },
+                popEnterTransition = { fadeIn(tween(180)) },
+                popExitTransition = {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(240)
+                    ) + fadeOut(tween(180))
+                }
+            ) {
+                ExportReportScreen(
+                    dashboardState = dashboardState,
+                    isExporting = isExporting,
+                    onBack = { navController.popBackStack() },
                     onPreviousMonth = viewModel::previousMonth,
                     onNextMonth = viewModel::nextMonth,
                     onPreviousDay = viewModel::previousDay,
@@ -354,6 +553,97 @@ fun NiteniAppRoot(
                     onSelectDate = viewModel::selectDate,
                     onSaveReport = ::launchSaveToDevice,
                     onShareReport = ::launchShareFile
+                )
+            }
+
+            composable(
+                route = NiteniRoutes.MANAGE_CATEGORIES,
+                enterTransition = {
+                    slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(260)
+                    ) + fadeIn(tween(200))
+                },
+                exitTransition = {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(240)
+                    ) + fadeOut(tween(180))
+                },
+                popEnterTransition = { fadeIn(tween(180)) },
+                popExitTransition = {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(240)
+                    ) + fadeOut(tween(180))
+                }
+            ) {
+                CategoryManagementScreen(
+                    categories = allCategories,
+                    transactionCounts = categoryTransactionCounts,
+                    onBack = { navController.popBackStack() },
+                    onCreateCategory = { name, type, colorHex, iconName ->
+                        viewModel.createCategory(name, type, colorHex, iconName) { created ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(
+                                    if (created) "Kategori \"$name\" ditambahkan"
+                                    else "Kategori \"$name\" sudah ada"
+                                )
+                            }
+                        }
+                    },
+                    onUpdateCategory = { cat, newName, newColorHex, newIconName ->
+                        viewModel.updateCategory(cat, newName, newColorHex, newIconName)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Kategori diperbarui")
+                        }
+                    },
+                    onDeleteCategory = { cat ->
+                        viewModel.deleteCategory(cat)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Kategori \"${cat.name}\" dihapus")
+                        }
+                    }
+                )
+            }
+
+            composable(
+                route = NiteniRoutes.BACKUP_RESTORE,
+                enterTransition = {
+                    slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(260)
+                    ) + fadeIn(tween(200))
+                },
+                exitTransition = {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(240)
+                    ) + fadeOut(tween(180))
+                },
+                popEnterTransition = { fadeIn(tween(180)) },
+                popExitTransition = {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(240)
+                    ) + fadeOut(tween(180))
+                }
+            ) {
+                BackupRestoreScreen(
+                    categoryCount = allCategories.size,
+                    totalTransactionCount = totalTransactionCount,
+                    lastBackupMillis = userPreferences.lastBackupMillis,
+                    isBusy = isBackupBusy,
+                    onBack = { navController.popBackStack() },
+                    onBackupToGoogleDrive = ::launchBackupToGoogleDrive,
+                    onSaveBackupJson = {
+                        backupSaveLauncher.launch(NiteniBackupManager.buildBackupFileName())
+                    },
+                    onRestoreFromJson = {
+                        backupRestoreLauncher.launch(
+                            arrayOf("application/json", "text/plain", "*/*")
+                        )
+                    }
                 )
             }
 
@@ -404,6 +694,65 @@ fun NiteniAppRoot(
                 )
             }
         }
+    }
+
+    pendingRestorePayload?.let { payload ->
+        val backupTimeText = DateMetricsCalculator.formatBackupTimestampId(payload.exportedAtMillis)
+        AlertDialog(
+            onDismissRequest = { pendingRestorePayload = null },
+            containerColor = NiteniSurface,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Pulihkan Data Backup?",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = NiteniInk
+                )
+            },
+            text = {
+                Text(
+                    text = "Ditemukan ${payload.categories.size} kategori dan ${payload.transactions.size} transaksi dari backup $backupTimeText.\n\nData saat ini akan digantikan dengan isi file backup ini.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NiteniInkSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val toRestore = payload
+                        pendingRestorePayload = null
+                        coroutineScope.launch {
+                            isBackupBusy = true
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    viewModel.restoreBackup(toRestore)
+                                }
+                            }
+                            isBackupBusy = false
+                            snackbarHostState.showSnackbar(
+                                if (result.isSuccess) {
+                                    "Berhasil memulihkan ${toRestore.transactions.size} transaksi"
+                                } else {
+                                    "Gagal memulihkan data backup"
+                                }
+                            )
+                        }
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NiteniIncome,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Pulihkan", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestorePayload = null }) {
+                    Text("Batal", color = NiteniInkSecondary)
+                }
+            }
+        )
     }
 
     if (showAddSheet) {

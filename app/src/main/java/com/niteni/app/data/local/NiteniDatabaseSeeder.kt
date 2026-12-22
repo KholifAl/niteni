@@ -12,6 +12,16 @@ object NiteniDatabaseSeeder {
 
     private val seedMutex = Mutex()
 
+    fun defaultCategories(): List<CategoryEntity> = listOf(
+        CategoryEntity(name = "Makan", type = TransactionType.EXPENSE, colorHex = "#FFE0D6", iconName = "utensils"),
+        CategoryEntity(name = "Jajan", type = TransactionType.EXPENSE, colorHex = "#FFF0C2", iconName = "coffee"),
+        CategoryEntity(name = "Transportasi", type = TransactionType.EXPENSE, colorHex = "#D6ECFF", iconName = "car"),
+        CategoryEntity(name = "Belanja", type = TransactionType.EXPENSE, colorHex = "#E8DCFF", iconName = "bag"),
+        CategoryEntity(name = "Tagihan", type = TransactionType.EXPENSE, colorHex = "#D2F6F0", iconName = "bolt"),
+        CategoryEntity(name = "Gaji", type = TransactionType.INCOME, colorHex = "#DCFCE7", iconName = "wallet"),
+        CategoryEntity(name = "Freelance", type = TransactionType.INCOME, colorHex = "#E4F7C5", iconName = "briefcase")
+    )
+
     suspend fun seedIfEmpty(database: NiteniDatabase) {
         seedMutex.withLock {
             val categoryDao = database.categoryDao()
@@ -21,15 +31,7 @@ object NiteniDatabaseSeeder {
                 return
             }
 
-            val seedCategories = listOf(
-                CategoryEntity(name = "Makan", type = TransactionType.EXPENSE, colorHex = "#FFE0D6", iconName = "utensils"),
-                CategoryEntity(name = "Jajan", type = TransactionType.EXPENSE, colorHex = "#FFF0C2", iconName = "coffee"),
-                CategoryEntity(name = "Transportasi", type = TransactionType.EXPENSE, colorHex = "#D6ECFF", iconName = "car"),
-                CategoryEntity(name = "Belanja", type = TransactionType.EXPENSE, colorHex = "#E8DCFF", iconName = "bag"),
-                CategoryEntity(name = "Tagihan", type = TransactionType.EXPENSE, colorHex = "#D2F6F0", iconName = "bolt"),
-                CategoryEntity(name = "Gaji", type = TransactionType.INCOME, colorHex = "#DCFCE7", iconName = "wallet"),
-                CategoryEntity(name = "Freelance", type = TransactionType.INCOME, colorHex = "#E4F7C5", iconName = "briefcase")
-            )
+            val seedCategories = defaultCategories()
 
             val insertedIds = categoryDao.insertAll(seedCategories)
             val makanId = insertedIds[0]

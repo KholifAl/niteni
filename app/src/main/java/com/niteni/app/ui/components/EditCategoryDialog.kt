@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,8 +42,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.niteni.app.data.local.entity.CategoryEntity
+import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniDanger
+import com.niteni.app.ui.theme.NiteniExpense
+import com.niteni.app.ui.theme.NiteniIncome
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
@@ -58,9 +62,33 @@ fun EditCategoryDialog(
     onDismiss: () -> Unit,
     onSave: (newName: String, newColorHex: String, newIconName: String) -> Unit
 ) {
-    var name by remember(category) { mutableStateOf(category.name) }
-    var selectedHex by remember(category) { mutableStateOf(category.colorHex) }
-    var selectedIcon by remember(category) { mutableStateOf(category.iconName) }
+    CategoryEditorDialog(
+        category = category,
+        initialType = category.type,
+        onDismiss = onDismiss,
+        onSave = { newName, _, newColorHex, newIconName ->
+            onSave(newName, newColorHex, newIconName)
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CategoryEditorDialog(
+    category: CategoryEntity?,
+    initialType: TransactionType = TransactionType.EXPENSE,
+    onDismiss: () -> Unit,
+    onSave: (name: String, type: TransactionType, colorHex: String, iconName: String) -> Unit
+) {
+    val isEditing = category != null
+    var name by remember(category) { mutableStateOf(category?.name ?: "") }
+    var selectedType by remember(category, initialType) { mutableStateOf(category?.type ?: initialType) }
+    var selectedHex by remember(category) {
+        mutableStateOf(category?.colorHex ?: CategoryCatalog.pastelSwatches.first().hex)
+    }
+    var selectedIcon by remember(category) {
+        mutableStateOf(category?.iconName ?: CategoryCatalog.iconOptions.first().key)
+    }
 
     val activeSwatch = CategoryCatalog.resolveColorSwatch(selectedHex)
 
@@ -70,7 +98,7 @@ fun EditCategoryDialog(
         shape = RoundedCornerShape(24.dp),
         title = {
             Text(
-                text = "Edit Kategori",
+                text = if (isEditing) "Edit Kategori" else "Tambah Kategori",
                 style = MaterialTheme.typography.headlineSmall,
                 color = NiteniInk
             )
@@ -81,6 +109,47 @@ fun EditCategoryDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
+                if (!isEditing) {
+                    Text(
+                        text = "Tipe Kategori",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NiteniInkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(NiteniSurfaceSubtle)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        listOf(
+                            TransactionType.EXPENSE to "Pengeluaran",
+                            TransactionType.INCOME to "Pemasukan"
+                        ).forEach { (typeOption, label) ->
+                            val selected = selectedType == typeOption
+                            val activeBg = if (typeOption == TransactionType.EXPENSE) NiteniExpense else NiteniIncome
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .background(if (selected) activeBg else Color.Transparent)
+                                    .clickable { selectedType = typeOption }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) Color.White else NiteniInkSecondary
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
                 Text(
                     text = "Nama Kategori",
                     style = MaterialTheme.typography.labelMedium,
@@ -181,7 +250,7 @@ fun EditCategoryDialog(
             Button(
                 onClick = {
                     if (name.trim().isNotEmpty()) {
-                        onSave(name.trim(), selectedHex, selectedIcon)
+                        onSave(name.trim(), selectedType, selectedHex, selectedIcon)
                         onDismiss()
                     }
                 },
@@ -195,7 +264,7 @@ fun EditCategoryDialog(
                 )
             ) {
                 Text(
-                    text = "Simpan",
+                    text = if (isEditing) "Simpan" else "Tambah",
                     color = if (name.trim().isNotEmpty()) Color.White else NiteniInkMuted
                 )
             }

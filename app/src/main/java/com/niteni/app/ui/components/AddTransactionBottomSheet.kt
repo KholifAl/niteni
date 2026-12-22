@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,10 +41,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -56,6 +59,7 @@ import com.niteni.app.data.local.entity.TransactionWithCategory
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
 import com.niteni.app.ui.theme.NiteniDanger
+import com.niteni.app.ui.theme.NiteniDivider
 import com.niteni.app.ui.theme.NiteniExpense
 import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
@@ -71,6 +75,8 @@ import com.niteni.app.util.CategoryCatalog
 import com.niteni.app.util.CurrencyFormatter
 import com.niteni.app.util.DateMetricsCalculator
 import com.niteni.app.util.RupiahVisualTransformation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,7 +101,21 @@ fun AddTransactionBottomSheet(
     onDelete: ((Long) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
     val isEditing = editingTransaction != null
+
+    fun scrollOnInputFocus(scrollToTop: Boolean) {
+        coroutineScope.launch {
+            runCatching { sheetState.expand() }
+            delay(80)
+            if (scrollToTop) {
+                scrollState.animateScrollTo(0)
+            } else {
+                scrollState.animateScrollTo(scrollState.maxValue)
+            }
+        }
+    }
 
     var type by remember(editingTransaction, prefillType) {
         mutableStateOf(editingTransaction?.transaction?.type ?: prefillType)
@@ -161,12 +181,17 @@ fun AddTransactionBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp)
+            ) {
             // Sheet Title Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -244,7 +269,9 @@ fun AddTransactionBottomSheet(
                     val digitsOnly = input.filter { it.isDigit() }.take(12)
                     rawAmount = digitsOnly.trimStart('0')
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) scrollOnInputFocus(scrollToTop = true) },
                 singleLine = true,
                 placeholder = {
                     Text(
@@ -288,7 +315,9 @@ fun AddTransactionBottomSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) scrollOnInputFocus(scrollToTop = true) },
                 singleLine = true,
                 placeholder = {
                     Text(
@@ -363,7 +392,9 @@ fun AddTransactionBottomSheet(
             OutlinedTextField(
                 value = categoryInput,
                 onValueChange = { categoryInput = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) scrollOnInputFocus(scrollToTop = false) },
                 singleLine = true,
                 placeholder = {
                     Text(
@@ -478,7 +509,9 @@ fun AddTransactionBottomSheet(
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) scrollOnInputFocus(scrollToTop = false) },
                 singleLine = true,
                 placeholder = {
                     Text(
@@ -494,41 +527,50 @@ fun AddTransactionBottomSheet(
                     unfocusedBorderColor = NiteniBorder
                 )
             )
+            }
 
-            Spacer(modifier = Modifier.height(22.dp))
-
-            // Save Button
-            Button(
-                onClick = {
-                    val millis = DateMetricsCalculator.localDateToSafeMillis(selectedDate)
-                    onSave(
-                        editingTransaction?.transaction?.id,
-                        title,
-                        amountValue,
-                        type,
-                        categoryInput,
-                        millis,
-                        note
-                    )
-                    onDismiss()
-                },
-                enabled = amountValue > 0L,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NiteniMaroon,
-                    contentColor = Color.White,
-                    disabledContainerColor = NiteniSurfaceSubtle,
-                    disabledContentColor = NiteniInkMuted
-                )
+            // Sticky Save Button Footer (always stays visible above the keyboard)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = NiteniSurface,
+                shadowElevation = 8.dp
             ) {
-                Text(
-                    text = if (isEditing) "Simpan Perubahan" else "Simpan Transaksi",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (amountValue > 0L) Color.White else NiteniInkMuted
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = NiteniDivider, thickness = 1.dp)
+                    Button(
+                        onClick = {
+                            val millis = DateMetricsCalculator.localDateToSafeMillis(selectedDate)
+                            onSave(
+                                editingTransaction?.transaction?.id,
+                                title,
+                                amountValue,
+                                type,
+                                categoryInput,
+                                millis,
+                                note
+                            )
+                            onDismiss()
+                        },
+                        enabled = amountValue > 0L,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .height(52.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NiteniMaroon,
+                            contentColor = Color.White,
+                            disabledContainerColor = NiteniSurfaceSubtle,
+                            disabledContentColor = NiteniInkMuted
+                        )
+                    ) {
+                        Text(
+                            text = if (isEditing) "Simpan Perubahan" else "Simpan Transaksi",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (amountValue > 0L) Color.White else NiteniInkMuted
+                        )
+                    }
+                }
             }
         }
     }

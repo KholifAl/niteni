@@ -28,12 +28,15 @@ class MainActivity : ComponentActivity() {
             )
         )
 
-        val repository = (application as NiteniApplication).repository
+        val app = application as NiteniApplication
 
         setContent {
             NiteniTheme {
                 val niteniViewModel: NiteniViewModel = viewModel(
-                    factory = NiteniViewModelFactory(repository)
+                    factory = NiteniViewModelFactory(
+                        repository = app.repository,
+                        userPreferences = app.userPreferences
+                    )
                 )
                 NiteniAppRoot(viewModel = niteniViewModel)
             }

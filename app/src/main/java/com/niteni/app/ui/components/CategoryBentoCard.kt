@@ -37,6 +37,7 @@ import com.niteni.app.util.CurrencyFormatter
 fun CategoryBentoCard(
     item: CategorySummaryItem,
     onClick: () -> Unit,
+    isPrivacyMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val swatch = CategoryCatalog.resolveColorSwatch(item.colorHex)
@@ -112,7 +113,7 @@ fun CategoryBentoCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = CurrencyFormatter.formatRupiah(item.totalAmount),
+                text = CurrencyFormatter.formatRupiahMasked(item.totalAmount, isPrivacyMode),
                 style = MaterialTheme.typography.titleMedium,
                 color = NiteniInk,
                 maxLines = 1,

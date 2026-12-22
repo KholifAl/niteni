@@ -8,6 +8,16 @@ import kotlin.math.abs
 
 object CurrencyFormatter {
 
+    const val MASKED_RUPIAH = "Rp ••••••"
+
+    fun formatRupiahMasked(
+        amount: Long,
+        isHidden: Boolean,
+        showPlusForPositive: Boolean = false
+    ): String {
+        return if (isHidden) MASKED_RUPIAH else formatRupiah(amount, showPlusForPositive)
+    }
+
     fun formatRupiah(amount: Long, showPlusForPositive: Boolean = false): String {
         val prefix = when {
             amount < 0L -> "-Rp "

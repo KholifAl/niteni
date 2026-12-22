@@ -44,6 +44,13 @@ data class DateGroupedTransactions(
     val items: List<TransactionWithCategory>
 )
 
+data class DayActivityIndicator(
+    val hasExpense: Boolean = false,
+    val hasIncome: Boolean = false
+) {
+    val hasAny: Boolean get() = hasExpense || hasIncome
+}
+
 data class DashboardUiState(
     val periodMode: DashboardPeriodMode = DashboardPeriodMode.DAILY,
     val selectedMonth: YearMonth = YearMonth.now(),
@@ -64,6 +71,11 @@ data class DashboardUiState(
     val dailyTotalIncome: Long = 0L,
     val dailyNetBalance: Long = 0L,
     val dailyTransactions: List<TransactionWithCategory> = emptyList(),
+    val weekActivityIndicators: Map<LocalDate, DayActivityIndicator> = emptyMap(),
+    val userName: String = "",
+    val profilePhotoPath: String? = null,
+    val profilePhotoVersion: Long = 0L,
+    val isPrivacyMode: Boolean = false,
     val isLoading: Boolean = true
 )
 
@@ -82,6 +94,8 @@ data class AnalyticsUiState(
     val dailyIncomeAverage: Long = 0L,
     val dailyDivisorInfo: DailyDivisorInfo = DailyDivisorInfo(1, ""),
     val mutationFilter: MutationFilter = MutationFilter.ALL,
+    val searchQuery: String = "",
+    val isPrivacyMode: Boolean = false,
     val allMonthTransactions: List<TransactionWithCategory> = emptyList(),
     val filteredTransactions: List<TransactionWithCategory> = emptyList(),
     val groupedMutations: List<DateGroupedTransactions> = emptyList(),
@@ -96,5 +110,6 @@ data class CategoryDetailUiState(
     val transactionCount: Int = 0,
     val percentageOfMonthType: Float = 0f,
     val groupedTransactions: List<DateGroupedTransactions> = emptyList(),
+    val isPrivacyMode: Boolean = false,
     val isLoading: Boolean = true
 )

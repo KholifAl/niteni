@@ -62,6 +62,7 @@ fun InteractiveDonutChartSection(
     centerTitle: String,
     selectedIndex: Int?,
     onSelectIndex: (Int?) -> Unit,
+    isPrivacyMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var animationTriggered by remember(slices) { mutableStateOf(false) }
@@ -207,7 +208,7 @@ fun InteractiveDonutChartSection(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = CurrencyFormatter.formatRupiah(selectedSlice.totalAmount),
+                        text = CurrencyFormatter.formatRupiahMasked(selectedSlice.totalAmount, isPrivacyMode),
                         style = MaterialTheme.typography.labelLarge,
                         color = NiteniInkSecondary,
                         maxLines = 1,
@@ -222,7 +223,7 @@ fun InteractiveDonutChartSection(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = CurrencyFormatter.formatRupiah(totalAmount),
+                        text = CurrencyFormatter.formatRupiahMasked(totalAmount, isPrivacyMode),
                         style = MaterialTheme.typography.titleLarge,
                         color = NiteniInk,
                         maxLines = 1,
@@ -293,7 +294,7 @@ fun InteractiveDonutChartSection(
 
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = CurrencyFormatter.formatRupiah(item.totalAmount),
+                                text = CurrencyFormatter.formatRupiahMasked(item.totalAmount, isPrivacyMode),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NiteniInk
                             )

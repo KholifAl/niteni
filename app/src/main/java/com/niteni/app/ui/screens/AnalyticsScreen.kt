@@ -22,9 +22,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +72,8 @@ fun AnalyticsScreen(
     onToggleCategorySlice: (Long?) -> Unit,
     onClearCategoryFilter: () -> Unit,
     onTransactionClick: (TransactionWithCategory) -> Unit,
+    onSearchQueryChange: (String) -> Unit = {},
+    onClearSearchQuery: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
 
@@ -170,7 +176,8 @@ fun AnalyticsScreen(
                                 }
                             }
                             onToggleCategorySlice(categoryKey)
-                        }
+                        },
+                        isPrivacyMode = state.isPrivacyMode
                     )
                 }
             }
@@ -209,13 +216,13 @@ fun AnalyticsScreen(
                     ) {
                         DailyInsightTile(
                             label = "Pengeluaran / hari",
-                            value = CurrencyFormatter.formatRupiah(state.dailyExpenseAverage),
+                            value = CurrencyFormatter.formatRupiahMasked(state.dailyExpenseAverage, state.isPrivacyMode),
                             accentColor = NiteniExpense,
                             modifier = Modifier.weight(1f)
                         )
                         DailyInsightTile(
                             label = "Pemasukan / hari",
-                            value = CurrencyFormatter.formatRupiah(state.dailyIncomeAverage),
+                            value = CurrencyFormatter.formatRupiahMasked(state.dailyIncomeAverage, state.isPrivacyMode),
                             accentColor = NiteniIncome,
                             modifier = Modifier.weight(1f)
                         )
@@ -224,7 +231,7 @@ fun AnalyticsScreen(
             }
         }
 
-        // Mutasi Section Header + Quick Filter Pills
+        // Mutasi Section Header + Search Bar + Quick Filter Pills
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -232,6 +239,56 @@ fun AnalyticsScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     color = NiteniInk
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    placeholder = {
+                        Text(
+                            text = "Cari judul, kategori, catatan, nominal...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NiteniInkMuted
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Cari transaksi",
+                            tint = NiteniInkMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = onClearSearchQuery) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Hapus pencarian",
+                                    tint = NiteniInkSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NiteniMaroon,
+                        unfocusedBorderColor = NiteniBorder,
+                        focusedContainerColor = NiteniSurface,
+                        unfocusedContainerColor = NiteniSurface
+                    )
+                )
+                if (state.searchQuery.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Menampilkan ${state.filteredTransactions.size} hasil untuk \"${state.searchQuery.trim()}\"",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NiteniInkSecondary,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -306,9 +363,14 @@ fun AnalyticsScreen(
         // Grouped Chronological Mutations
         if (state.groupedMutations.isEmpty()) {
             item {
-                val emptyText = state.selectedCategorySlice?.let { slice ->
-                    "Belum ada mutasi pada kategori ${slice.displayName} di ${state.monthLabel}."
-                } ?: "Belum ada mutasi yang sesuai untuk ${state.monthLabel}."
+                val emptyText = when {
+                    state.searchQuery.isNotBlank() ->
+                        "Tidak ditemukan transaksi untuk \"${state.searchQuery.trim()}\" di ${state.monthLabel}."
+                    state.selectedCategorySlice != null ->
+                        "Belum ada mutasi pada kategori ${state.selectedCategorySlice.displayName} di ${state.monthLabel}."
+                    else ->
+                        "Belum ada mutasi yang sesuai untuk ${state.monthLabel}."
+                }
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -356,7 +418,11 @@ fun AnalyticsScreen(
                         )
                         if (group.dayTotalExpense > 0L) {
                             Text(
-                                text = "-${CurrencyFormatter.formatRupiah(group.dayTotalExpense)}",
+                                text = if (state.isPrivacyMode) {
+                                    CurrencyFormatter.MASKED_RUPIAH
+                                } else {
+                                    "-${CurrencyFormatter.formatRupiah(group.dayTotalExpense)}"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NiteniInkMuted
                             )
@@ -373,7 +439,8 @@ fun AnalyticsScreen(
                             group.items.forEachIndexed { idx, tx ->
                                 TransactionRowItem(
                                     item = tx,
-                                    onClick = { onTransactionClick(tx) }
+                                    onClick = { onTransactionClick(tx) },
+                                    isPrivacyMode = state.isPrivacyMode
                                 )
                                 if (idx < group.items.lastIndex) {
                                     HorizontalDivider(

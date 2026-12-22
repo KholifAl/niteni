@@ -215,7 +215,7 @@ fun CategoryDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = CurrencyFormatter.formatRupiah(state.totalAmount),
+                                        text = CurrencyFormatter.formatRupiahMasked(state.totalAmount, state.isPrivacyMode),
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = NiteniInk
                                     )
@@ -280,7 +280,8 @@ fun CategoryDetailScreen(
                                 group.items.forEachIndexed { idx, tx ->
                                     TransactionRowItem(
                                         item = tx,
-                                        onClick = { onTransactionClick(tx) }
+                                        onClick = { onTransactionClick(tx) },
+                                        isPrivacyMode = state.isPrivacyMode
                                     )
                                     if (idx < group.items.lastIndex) {
                                         HorizontalDivider(
