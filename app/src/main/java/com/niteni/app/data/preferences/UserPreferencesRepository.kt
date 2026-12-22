@@ -12,8 +12,11 @@ data class UserPreferences(
     val profilePhotoPath: String? = null,
     val profilePhotoVersion: Long = 0L,
     val isPrivacyMode: Boolean = false,
+    val showQuickActions: Boolean = false,
     val defaultPeriodMode: DashboardPeriodMode = DashboardPeriodMode.DAILY,
-    val lastBackupMillis: Long? = null
+    val lastBackupMillis: Long? = null,
+    val connectedDriveEmail: String? = null,
+    val connectedDriveName: String? = null
 )
 
 class UserPreferencesRepository(context: Context) {
@@ -40,8 +43,11 @@ class UserPreferencesRepository(context: Context) {
             profilePhotoPath = prefs.getString(KEY_PROFILE_PHOTO_PATH, null)?.takeIf { it.isNotBlank() },
             profilePhotoVersion = prefs.getLong(KEY_PROFILE_PHOTO_VERSION, 0L),
             isPrivacyMode = prefs.getBoolean(KEY_PRIVACY_MODE, false),
+            showQuickActions = prefs.getBoolean(KEY_SHOW_QUICK_ACTIONS, false),
             defaultPeriodMode = periodMode,
-            lastBackupMillis = lastBackup
+            lastBackupMillis = lastBackup,
+            connectedDriveEmail = prefs.getString(KEY_DRIVE_EMAIL, null)?.takeIf { it.isNotBlank() },
+            connectedDriveName = prefs.getString(KEY_DRIVE_NAME, null)?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -75,6 +81,26 @@ class UserPreferencesRepository(context: Context) {
         setPrivacyMode(!_preferences.value.isPrivacyMode)
     }
 
+    fun setShowQuickActions(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_QUICK_ACTIONS, enabled).apply()
+        _preferences.update { it.copy(showQuickActions = enabled) }
+    }
+
+    fun setConnectedDriveAccount(email: String?, displayName: String? = null) {
+        val cleanEmail = email?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanName = displayName?.trim()?.takeIf { it.isNotEmpty() }
+        prefs.edit()
+            .putString(KEY_DRIVE_EMAIL, cleanEmail)
+            .putString(KEY_DRIVE_NAME, cleanName)
+            .apply()
+        _preferences.update {
+            it.copy(
+                connectedDriveEmail = cleanEmail,
+                connectedDriveName = cleanName
+            )
+        }
+    }
+
     fun setDefaultPeriodMode(mode: DashboardPeriodMode) {
         prefs.edit().putString(KEY_DEFAULT_PERIOD_MODE, mode.name).apply()
         _preferences.update { it.copy(defaultPeriodMode = mode) }
@@ -91,7 +117,10 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_PROFILE_PHOTO_PATH = "profile_photo_path"
         private const val KEY_PROFILE_PHOTO_VERSION = "profile_photo_version"
         private const val KEY_PRIVACY_MODE = "privacy_mode"
+        private const val KEY_SHOW_QUICK_ACTIONS = "show_quick_actions"
         private const val KEY_DEFAULT_PERIOD_MODE = "default_period_mode"
         private const val KEY_LAST_BACKUP_MILLIS = "last_backup_millis"
+        private const val KEY_DRIVE_EMAIL = "connected_drive_email"
+        private const val KEY_DRIVE_NAME = "connected_drive_name"
     }
 }

@@ -76,6 +76,7 @@ data class DashboardUiState(
     val profilePhotoPath: String? = null,
     val profilePhotoVersion: Long = 0L,
     val isPrivacyMode: Boolean = false,
+    val showQuickActions: Boolean = false,
     val isLoading: Boolean = true
 )
 

@@ -177,6 +177,10 @@ object NiteniBackupManager {
         }
     }
 
+    internal fun parseJsonRoot(jsonText: String): Any? = JsonParser(jsonText.trim()).parseRoot()
+
+    internal fun quoteJsonValue(value: String): String = quoteJson(value)
+
     private fun quoteJson(value: String): String {
         val sb = StringBuilder(value.length + 2)
         sb.append('"')

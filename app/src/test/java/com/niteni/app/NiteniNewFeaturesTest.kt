@@ -4,10 +4,12 @@ import com.niteni.app.data.local.entity.CategoryEntity
 import com.niteni.app.data.local.entity.TransactionEntity
 import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
+import com.niteni.app.data.preferences.UserPreferences
 import com.niteni.app.util.BackupCategoryRecord
 import com.niteni.app.util.BackupTransactionRecord
 import com.niteni.app.util.CurrencyFormatter
 import com.niteni.app.util.DateMetricsCalculator
+import com.niteni.app.util.GoogleDriveBackupClient
 import com.niteni.app.util.NiteniBackupManager
 import com.niteni.app.util.NiteniBackupPayload
 import com.niteni.app.util.TransactionSearchMatcher
@@ -140,5 +142,66 @@ class NiteniNewFeaturesTest {
         assertTrue(NiteniBackupManager.decodeFromJson("").isFailure)
         assertTrue(NiteniBackupManager.decodeFromJson("{not valid json").isFailure)
         assertTrue(NiteniBackupManager.decodeFromJson("""{"app":"Niteni"}""").isFailure)
+    }
+
+    @Test
+    fun driveClient_parsesAccountInfoJson() {
+        val valid = """{"user":{"emailAddress":"budi@gmail.com","displayName":"Budi Santoso"}}"""
+        val info = GoogleDriveBackupClient.parseAccountInfoJson(valid)
+        assertEquals("budi@gmail.com", info?.email)
+        assertEquals("Budi Santoso", info?.displayName)
+
+        assertNull(GoogleDriveBackupClient.parseAccountInfoJson("""{"user":{}}"""))
+        assertNull(GoogleDriveBackupClient.parseAccountInfoJson("not json"))
+    }
+
+    @Test
+    fun driveClient_parsesAndSortsBackupFilesListJson() {
+        val json = """
+            {
+              "files": [
+                {
+                  "id": "old_1",
+                  "name": "Niteni_Backup_20261201_0800.json",
+                  "modifiedTime": "2026-12-01T08:00:00Z",
+                  "size": "1536"
+                },
+                {
+                  "id": "ignore_txt",
+                  "name": "catatan.txt",
+                  "modifiedTime": "2026-12-23T01:00:00Z",
+                  "size": 120
+                },
+                {
+                  "id": "new_2",
+                  "name": "Niteni_Backup_20261222_1930.json",
+                  "modifiedTime": "2026-12-22T19:30:00Z",
+                  "size": 2048
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val files = GoogleDriveBackupClient.parseBackupFilesListJson(json)
+        assertEquals(2, files.size)
+        assertEquals("new_2", files[0].id)
+        assertEquals(2048L, files[0].sizeBytes)
+        assertEquals("old_1", files[1].id)
+        assertEquals(1536L, files[1].sizeBytes)
+    }
+
+    @Test
+    fun driveClient_formatsFileSize() {
+        assertEquals("", GoogleDriveBackupClient.formatFileSize(null))
+        assertEquals("512 B", GoogleDriveBackupClient.formatFileSize(512L))
+        assertEquals("1.5 KB", GoogleDriveBackupClient.formatFileSize(1536L))
+    }
+
+    @Test
+    fun userPreferences_defaultsKeepQuickActionsOffAndDriveDisconnected() {
+        val prefs = UserPreferences()
+        assertFalse(prefs.showQuickActions)
+        assertNull(prefs.connectedDriveEmail)
+        assertNull(prefs.connectedDriveName)
     }
 }

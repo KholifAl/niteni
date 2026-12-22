@@ -1,7 +1,9 @@
 package com.niteni.app.ui.navigation
 
+import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -43,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,9 +89,14 @@ import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.viewmodel.CategoryDetailUiState
 import com.niteni.app.ui.viewmodel.DashboardPeriodMode
 import com.niteni.app.ui.viewmodel.NiteniViewModel
+import com.google.android.gms.auth.api.identity.Identity
 import com.niteni.app.util.DateMetricsCalculator
+import com.niteni.app.util.DriveBackupFile
+import com.niteni.app.util.DriveUnauthorizedException
 import com.niteni.app.util.ExportFormat
 import com.niteni.app.util.ExportReportRequest
+import com.niteni.app.util.GoogleDriveAuthHelper
+import com.niteni.app.util.GoogleDriveBackupClient
 import com.niteni.app.util.NiteniBackupManager
 import com.niteni.app.util.NiteniBackupPayload
 import com.niteni.app.util.ProfilePhotoStorage
@@ -108,6 +116,12 @@ private object NiteniRoutes {
     const val BACKUP_RESTORE = "backup_restore"
 
     fun categoryDetail(categoryId: Long): String = "category_detail/$categoryId"
+}
+
+private sealed interface PendingDriveAction {
+    data object ConnectAndRefresh : PendingDriveAction
+    data object Backup : PendingDriveAction
+    data class Restore(val file: DriveBackupFile) : PendingDriveAction
 }
 
 private data class BottomNavDestination(
@@ -146,6 +160,12 @@ fun NiteniAppRoot(
     var isExporting by remember { mutableStateOf(false) }
     var isBackupBusy by remember { mutableStateOf(false) }
     var pendingRestorePayload by remember { mutableStateOf<NiteniBackupPayload?>(null) }
+
+    var driveAccessToken by remember { mutableStateOf<String?>(null) }
+    var driveBackups by remember { mutableStateOf<List<DriveBackupFile>>(emptyList()) }
+    var isLoadingDriveBackups by remember { mutableStateOf(false) }
+    var driveErrorMessage by remember { mutableStateOf<String?>(null) }
+    var pendingDriveAction by remember { mutableStateOf<PendingDriveAction>(PendingDriveAction.ConnectAndRefresh) }
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -257,39 +277,205 @@ fun NiteniAppRoot(
         }
     }
 
-    fun launchBackupToGoogleDrive() {
+    fun handleDriveTokenReady(token: String, action: PendingDriveAction) {
+        driveAccessToken = token
+        driveErrorMessage = null
         coroutineScope.launch {
-            isBackupBusy = true
-            val result = runCatching {
-                val json = withContext(Dispatchers.IO) { viewModel.generateBackupJson() }
-                val fileName = NiteniBackupManager.buildBackupFileName()
-                val uri = withContext(Dispatchers.IO) {
-                    NiteniBackupManager.writeBackupToCacheForSharing(context, json, fileName)
+            if (userPreferences.connectedDriveEmail.isNullOrBlank()) {
+                val infoResult = withContext(Dispatchers.IO) {
+                    GoogleDriveBackupClient.fetchAccountInfo(token)
                 }
-                val baseIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/json"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, fileName)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                val driveIntent = Intent(baseIntent).apply {
-                    setPackage("com.google.android.apps.docs")
-                }
-                val launchedDirectDrive = runCatching {
-                    context.startActivity(driveIntent)
-                }.isSuccess
-                if (!launchedDirectDrive) {
-                    context.startActivity(
-                        Intent.createChooser(baseIntent, "Simpan Backup ke Google Drive")
-                    )
+                infoResult.onSuccess { info ->
+                    viewModel.updateConnectedDriveAccount(info.email, info.displayName)
                 }
             }
+
+            when (action) {
+                PendingDriveAction.ConnectAndRefresh -> {
+                    isLoadingDriveBackups = true
+                    val listResult = withContext(Dispatchers.IO) {
+                        GoogleDriveBackupClient.listBackupFiles(token)
+                    }
+                    isLoadingDriveBackups = false
+                    listResult.onSuccess { files ->
+                        driveBackups = files
+                        driveErrorMessage = null
+                        if (files.isNotEmpty() && userPreferences.lastBackupMillis == null) {
+                            viewModel.recordBackupCompleted(files.first().modifiedTimeMillis)
+                        }
+                    }.onFailure { err ->
+                        if (err is DriveUnauthorizedException) {
+                            driveAccessToken = null
+                        }
+                        driveErrorMessage = err.message ?: "Gagal memuat daftar backup Google Drive."
+                    }
+                }
+
+                PendingDriveAction.Backup -> {
+                    isBackupBusy = true
+                    val uploadResult = runCatching {
+                        val json = withContext(Dispatchers.IO) { viewModel.generateBackupJson() }
+                        val fileName = NiteniBackupManager.buildBackupFileName()
+                        withContext(Dispatchers.IO) {
+                            GoogleDriveBackupClient.uploadBackupFile(token, fileName, json).getOrThrow()
+                        }
+                    }
+                    if (uploadResult.isSuccess) {
+                        val uploaded = uploadResult.getOrNull()
+                        viewModel.recordBackupCompleted(uploaded?.modifiedTimeMillis ?: System.currentTimeMillis())
+                        val refreshed = withContext(Dispatchers.IO) {
+                            GoogleDriveBackupClient.listBackupFiles(token)
+                        }
+                        refreshed.onSuccess { files ->
+                            driveBackups = files
+                        }
+                        isBackupBusy = false
+                        snackbarHostState.showSnackbar("Backup berhasil disimpan ke Google Drive")
+                    } else {
+                        val err = uploadResult.exceptionOrNull()
+                        if (err is DriveUnauthorizedException) {
+                            driveAccessToken = null
+                        }
+                        isBackupBusy = false
+                        val msg = err?.message ?: "Gagal mengunggah backup ke Google Drive"
+                        driveErrorMessage = msg
+                        snackbarHostState.showSnackbar(msg)
+                    }
+                }
+
+                is PendingDriveAction.Restore -> {
+                    isBackupBusy = true
+                    val downloadResult = runCatching {
+                        val content = withContext(Dispatchers.IO) {
+                            GoogleDriveBackupClient.downloadBackupFile(token, action.file.id).getOrThrow()
+                        }
+                        NiteniBackupManager.decodeFromJson(content).getOrThrow()
+                    }
+                    isBackupBusy = false
+                    downloadResult.onSuccess { payload ->
+                        pendingRestorePayload = payload
+                    }.onFailure { err ->
+                        if (err is DriveUnauthorizedException) {
+                            driveAccessToken = null
+                        }
+                        val msg = err.message ?: "Gagal mengunduh file backup dari Google Drive"
+                        driveErrorMessage = msg
+                        snackbarHostState.showSnackbar(msg)
+                    }
+                }
+            }
+        }
+    }
+
+    val driveAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            runCatching {
+                Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data)
+            }.onSuccess { authResult ->
+                val token = authResult.accessToken
+                if (!token.isNullOrBlank()) {
+                    handleDriveTokenReady(token, pendingDriveAction)
+                } else {
+                    driveErrorMessage = "Token Google Drive tidak tersedia."
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Token Google Drive tidak tersedia")
+                    }
+                }
+            }.onFailure { err ->
+                val msg = GoogleDriveAuthHelper.mapAuthErrorMessage(err)
+                driveErrorMessage = msg
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(msg)
+                }
+            }
+        } else {
+            isLoadingDriveBackups = false
             isBackupBusy = false
-            if (result.isSuccess) {
-                viewModel.recordBackupCompleted()
-            } else {
-                snackbarHostState.showSnackbar("Gagal menyiapkan backup ke Google Drive")
+        }
+    }
+
+    fun requestDriveAuthorization(
+        interactive: Boolean,
+        action: PendingDriveAction,
+        useSavedAccount: Boolean = true
+    ) {
+        pendingDriveAction = action
+        val cachedToken = driveAccessToken
+        if (!cachedToken.isNullOrBlank() && action !is PendingDriveAction.ConnectAndRefresh) {
+            handleDriveTokenReady(cachedToken, action)
+            return
+        }
+        val targetEmail = if (useSavedAccount) userPreferences.connectedDriveEmail else null
+        val authRequest = GoogleDriveAuthHelper.buildAuthorizationRequest(targetEmail)
+        if (action is PendingDriveAction.ConnectAndRefresh) {
+            isLoadingDriveBackups = true
+        }
+        Identity.getAuthorizationClient(context)
+            .authorize(authRequest)
+            .addOnSuccessListener { authResult ->
+                if (authResult.hasResolution()) {
+                    if (interactive) {
+                        val pendingIntent = authResult.pendingIntent
+                        if (pendingIntent != null) {
+                            val req = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                            driveAuthLauncher.launch(req)
+                        } else {
+                            isLoadingDriveBackups = false
+                            driveErrorMessage = "Gagal membuka halaman izin Google Drive."
+                        }
+                    } else {
+                        isLoadingDriveBackups = false
+                    }
+                } else {
+                    val token = authResult.accessToken
+                    if (!token.isNullOrBlank()) {
+                        handleDriveTokenReady(token, action)
+                    } else {
+                        isLoadingDriveBackups = false
+                        if (interactive) {
+                            driveErrorMessage = "Token akses Google Drive kosong."
+                        }
+                    }
+                }
             }
+            .addOnFailureListener { err ->
+                isLoadingDriveBackups = false
+                isBackupBusy = false
+                val msg = GoogleDriveAuthHelper.mapAuthErrorMessage(err)
+                driveErrorMessage = msg
+                if (interactive) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(msg)
+                    }
+                }
+            }
+    }
+
+    fun disconnectGoogleDrive() {
+        val email = userPreferences.connectedDriveEmail
+        if (!email.isNullOrBlank()) {
+            val revokeRequest = GoogleDriveAuthHelper.buildRevokeAccessRequest(email)
+            Identity.getAuthorizationClient(context).revokeAccess(revokeRequest)
+        }
+        viewModel.updateConnectedDriveAccount(null, null)
+        driveAccessToken = null
+        driveBackups = emptyList()
+        driveErrorMessage = null
+        isLoadingDriveBackups = false
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar("Akun Google Drive diputuskan")
+        }
+    }
+
+    LaunchedEffect(currentRoute, userPreferences.connectedDriveEmail) {
+        if (currentRoute == NiteniRoutes.BACKUP_RESTORE && !userPreferences.connectedDriveEmail.isNullOrBlank()) {
+            requestDriveAuthorization(
+                interactive = false,
+                action = PendingDriveAction.ConnectAndRefresh,
+                useSavedAccount = true
+            )
         }
     }
 
@@ -480,6 +666,7 @@ fun NiteniAppRoot(
                     totalTransactionCount = totalTransactionCount,
                     onSelectDefaultPeriodMode = viewModel::setDashboardPeriodMode,
                     onTogglePrivacyMode = viewModel::setPrivacyMode,
+                    onToggleShowQuickActions = viewModel::setShowQuickActions,
                     onUpdateUserName = { newName ->
                         viewModel.updateUserName(newName)
                         coroutineScope.launch {
@@ -633,9 +820,42 @@ fun NiteniAppRoot(
                     categoryCount = allCategories.size,
                     totalTransactionCount = totalTransactionCount,
                     lastBackupMillis = userPreferences.lastBackupMillis,
+                    connectedDriveEmail = userPreferences.connectedDriveEmail,
+                    connectedDriveName = userPreferences.connectedDriveName,
+                    driveBackups = driveBackups,
+                    isLoadingDriveBackups = isLoadingDriveBackups,
+                    driveErrorMessage = driveErrorMessage,
                     isBusy = isBackupBusy,
                     onBack = { navController.popBackStack() },
-                    onBackupToGoogleDrive = ::launchBackupToGoogleDrive,
+                    onConnectGoogleDrive = {
+                        requestDriveAuthorization(
+                            interactive = true,
+                            action = PendingDriveAction.ConnectAndRefresh,
+                            useSavedAccount = false
+                        )
+                    },
+                    onDisconnectGoogleDrive = ::disconnectGoogleDrive,
+                    onRefreshDriveBackups = {
+                        requestDriveAuthorization(
+                            interactive = true,
+                            action = PendingDriveAction.ConnectAndRefresh,
+                            useSavedAccount = true
+                        )
+                    },
+                    onBackupToGoogleDrive = {
+                        requestDriveAuthorization(
+                            interactive = true,
+                            action = PendingDriveAction.Backup,
+                            useSavedAccount = true
+                        )
+                    },
+                    onRestoreFromDriveFile = { file ->
+                        requestDriveAuthorization(
+                            interactive = true,
+                            action = PendingDriveAction.Restore(file),
+                            useSavedAccount = true
+                        )
+                    },
                     onSaveBackupJson = {
                         backupSaveLauncher.launch(NiteniBackupManager.buildBackupFileName())
                     },

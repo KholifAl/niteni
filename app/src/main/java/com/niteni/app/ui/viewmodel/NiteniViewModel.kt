@@ -191,6 +191,7 @@ class NiteniViewModel(
                 profilePhotoPath = prefs.profilePhotoPath,
                 profilePhotoVersion = prefs.profilePhotoVersion,
                 isPrivacyMode = prefs.isPrivacyMode,
+                showQuickActions = prefs.showQuickActions,
                 isLoading = false
             )
         }.stateIn(
@@ -205,7 +206,8 @@ class NiteniViewModel(
                 userName = userPreferences.preferences.value.userName,
                 profilePhotoPath = userPreferences.preferences.value.profilePhotoPath,
                 profilePhotoVersion = userPreferences.preferences.value.profilePhotoVersion,
-                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode
+                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode,
+                showQuickActions = userPreferences.preferences.value.showQuickActions
             )
         )
 
@@ -299,7 +301,8 @@ class NiteniViewModel(
             initialValue = AnalyticsUiState(
                 selectedMonth = YearMonth.now(),
                 monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now()),
-                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode
+                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode,
+                showQuickActions = userPreferences.preferences.value.showQuickActions
             )
         )
 
@@ -331,6 +334,7 @@ class NiteniViewModel(
                 percentageOfMonthType = pct,
                 groupedTransactions = groupTransactionsByDate(categoryTx, today),
                 isPrivacyMode = prefs.isPrivacyMode,
+                showQuickActions = prefs.showQuickActions,
                 isLoading = false
             )
         }
@@ -402,6 +406,14 @@ class NiteniViewModel(
 
     fun setPrivacyMode(enabled: Boolean) {
         userPreferences.setPrivacyMode(enabled)
+    }
+
+    fun setShowQuickActions(enabled: Boolean) {
+        userPreferences.setShowQuickActions(enabled)
+    }
+
+    fun updateConnectedDriveAccount(email: String?, displayName: String? = null) {
+        userPreferences.setConnectedDriveAccount(email, displayName)
     }
 
     fun updateUserName(name: String) {

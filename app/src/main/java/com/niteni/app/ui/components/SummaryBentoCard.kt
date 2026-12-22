@@ -70,11 +70,15 @@ fun SummaryBentoCard(
         netBalance == 0L -> MascotMood.HAPPY
         else -> MascotMood.CAREFUL
     }
-    val moodCaption = when (mood) {
-        MascotMood.CHEERFUL -> "Arus kas bulan ini terjaga sehat!"
-        MascotMood.HAPPY -> "Pemasukan & pengeluaran seimbang."
-        MascotMood.CALM -> "Yuk mulai catat transaksi bulan ini."
-        MascotMood.CAREFUL -> "Pengeluaran melebihi pemasukan."
+    val moodCaption = if (isPrivacyMode) {
+        "Mode privasi aktif · Teni pura-pura tak melihat"
+    } else {
+        when (mood) {
+            MascotMood.CHEERFUL -> "Arus kas bulan ini terjaga sehat!"
+            MascotMood.HAPPY -> "Pemasukan & pengeluaran seimbang."
+            MascotMood.CALM -> "Yuk mulai catat transaksi bulan ini."
+            MascotMood.CAREFUL -> "Pengeluaran melebihi pemasukan."
+        }
     }
 
     HeroMaroonCardShell(modifier = modifier) {
@@ -147,7 +151,9 @@ fun SummaryBentoCard(
                 NiteniMascot(
                     mood = mood,
                     size = 68.dp,
-                    onDarkSurface = true
+                    onDarkSurface = true,
+                    isPrivacyMode = isPrivacyMode,
+                    interactive = true
                 )
             }
 
@@ -200,11 +206,15 @@ fun DailySummaryBentoCard(
         netBalance == 0L -> MascotMood.HAPPY
         else -> MascotMood.CAREFUL
     }
-    val moodCaption = when (mood) {
-        MascotMood.CHEERFUL -> "Mantap! Saldo harianmu positif."
-        MascotMood.HAPPY -> "Catatan hari ini seimbang."
-        MascotMood.CALM -> "Belum ada catatan, yuk mulai!"
-        MascotMood.CAREFUL -> "Yuk jaga pengeluaran tetap terukur."
+    val moodCaption = if (isPrivacyMode) {
+        "Mode privasi aktif · Teni pura-pura tak melihat"
+    } else {
+        when (mood) {
+            MascotMood.CHEERFUL -> "Mantap! Saldo harianmu positif."
+            MascotMood.HAPPY -> "Catatan hari ini seimbang."
+            MascotMood.CALM -> "Belum ada catatan, yuk mulai!"
+            MascotMood.CAREFUL -> "Yuk jaga pengeluaran tetap terukur."
+        }
     }
 
     HeroMaroonCardShell(modifier = modifier) {
@@ -287,7 +297,9 @@ fun DailySummaryBentoCard(
                 NiteniMascot(
                     mood = mood,
                     size = 68.dp,
-                    onDarkSurface = true
+                    onDarkSurface = true,
+                    isPrivacyMode = isPrivacyMode,
+                    interactive = true
                 )
             }
 

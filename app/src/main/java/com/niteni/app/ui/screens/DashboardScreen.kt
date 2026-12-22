@@ -272,58 +272,60 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Actions Circular Pastel Chips (inspired by Reference 2)
-        item(span = { GridItemSpan(2) }) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Aksi Cepat",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = NiteniInk
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    QuickActionCircleItem(
-                        label = "Keluar",
-                        icon = Icons.Rounded.TrendingDown,
-                        containerColor = NiteniExpenseSoft,
-                        iconTint = NiteniExpense,
-                        onClick = { onQuickAddClick(TransactionType.EXPENSE) },
-                        modifier = Modifier.weight(1f)
+        // Quick Actions Circular Pastel Chips (optional, default OFF via Settings)
+        if (state.showQuickActions) {
+            item(span = { GridItemSpan(2) }) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Aksi Cepat",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NiteniInk
                     )
-                    QuickActionCircleItem(
-                        label = "Masuk",
-                        icon = Icons.Rounded.TrendingUp,
-                        containerColor = NiteniIncomeSoft,
-                        iconTint = NiteniIncome,
-                        onClick = { onQuickAddClick(TransactionType.INCOME) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionCircleItem(
-                        label = if (state.periodMode == DashboardPeriodMode.DAILY) "Bulanan" else "Harian",
-                        icon = Icons.Rounded.CalendarMonth,
-                        containerColor = NiteniApricotSoft,
-                        iconTint = NiteniMaroon,
-                        onClick = {
-                            val nextMode = if (state.periodMode == DashboardPeriodMode.DAILY) {
-                                DashboardPeriodMode.MONTHLY
-                            } else {
-                                DashboardPeriodMode.DAILY
-                            }
-                            onSelectPeriodMode(nextMode)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionCircleItem(
-                        label = "Analisis",
-                        icon = Icons.Rounded.DonutLarge,
-                        containerColor = NiteniLavenderSoft,
-                        iconTint = NiteniLavender,
-                        onClick = onOpenAnalyticsClick,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        QuickActionCircleItem(
+                            label = "Keluar",
+                            icon = Icons.Rounded.TrendingDown,
+                            containerColor = NiteniExpenseSoft,
+                            iconTint = NiteniExpense,
+                            onClick = { onQuickAddClick(TransactionType.EXPENSE) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionCircleItem(
+                            label = "Masuk",
+                            icon = Icons.Rounded.TrendingUp,
+                            containerColor = NiteniIncomeSoft,
+                            iconTint = NiteniIncome,
+                            onClick = { onQuickAddClick(TransactionType.INCOME) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionCircleItem(
+                            label = if (state.periodMode == DashboardPeriodMode.DAILY) "Bulanan" else "Harian",
+                            icon = Icons.Rounded.CalendarMonth,
+                            containerColor = NiteniApricotSoft,
+                            iconTint = NiteniMaroon,
+                            onClick = {
+                                val nextMode = if (state.periodMode == DashboardPeriodMode.DAILY) {
+                                    DashboardPeriodMode.MONTHLY
+                                } else {
+                                    DashboardPeriodMode.DAILY
+                                }
+                                onSelectPeriodMode(nextMode)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionCircleItem(
+                            label = "Analisis",
+                            icon = Icons.Rounded.DonutLarge,
+                            containerColor = NiteniLavenderSoft,
+                            iconTint = NiteniLavender,
+                            onClick = onOpenAnalyticsClick,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -356,7 +358,11 @@ fun DashboardScreen(
                 if (state.dailyTransactions.isEmpty()) {
                     MascotEmptyStateCard(
                         title = "Belum ada transaksi",
-                        subtitle = "Ketuk tombol + atau Aksi Cepat di atas untuk mencatat transaksi pada ${state.dateLabel}."
+                        subtitle = if (state.showQuickActions) {
+                            "Ketuk tombol + atau Aksi Cepat di atas untuk mencatat transaksi pada ${state.dateLabel}."
+                        } else {
+                            "Ketuk tombol + di bawah untuk mencatat transaksi pada ${state.dateLabel}."
+                        }
                     )
                 } else {
                     Surface(

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -102,6 +102,7 @@ fun SettingsScreen(
     totalTransactionCount: Int,
     onSelectDefaultPeriodMode: (DashboardPeriodMode) -> Unit,
     onTogglePrivacyMode: (Boolean) -> Unit,
+    onToggleShowQuickActions: (Boolean) -> Unit,
     onUpdateUserName: (String) -> Unit,
     onPickProfilePhoto: () -> Unit,
     onRemoveProfilePhoto: () -> Unit,
@@ -115,9 +116,16 @@ fun SettingsScreen(
     var showDeleteAllDialog by remember { mutableStateOf(false) }
 
     val displayName = userPreferences.userName.trim().ifBlank { "Pengguna Niteni" }
-    val lastBackupSubtitle = userPreferences.lastBackupMillis?.let { millis ->
-        "Terakhir: ${DateMetricsCalculator.formatBackupTimestampId(millis)}"
-    } ?: "Lokal & Google Drive · Belum dicadangkan"
+    val lastBackupSubtitle = when {
+        userPreferences.connectedDriveEmail != null && userPreferences.lastBackupMillis != null ->
+            "Drive: ${userPreferences.connectedDriveEmail} · ${DateMetricsCalculator.formatBackupTimestampId(userPreferences.lastBackupMillis)}"
+        userPreferences.connectedDriveEmail != null ->
+            "Drive terhubung: ${userPreferences.connectedDriveEmail}"
+        userPreferences.lastBackupMillis != null ->
+            "Terakhir: ${DateMetricsCalculator.formatBackupTimestampId(userPreferences.lastBackupMillis)}"
+        else ->
+            "Lokal & Google Drive · Belum dicadangkan"
+    }
 
     LazyColumn(
         modifier = modifier
@@ -222,7 +230,7 @@ fun SettingsScreen(
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = "Ubah Profil",
+                                        text = "Ubah Profil & Foto",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White
                                     )
@@ -235,37 +243,20 @@ fun SettingsScreen(
                         NiteniMascot(
                             mood = MascotMood.HAPPY,
                             size = 58.dp,
-                            onDarkSurface = true
+                            onDarkSurface = true,
+                            isPrivacyMode = userPreferences.isPrivacyMode,
+                            interactive = true
                         )
                     }
                 }
             }
         }
 
-        // Section 1: Akun & Tampilan
+        // Section 1: Tampilan & Privasi
         item {
-            SettingsSectionLabel("Akun & Tampilan")
+            SettingsSectionLabel("Tampilan & Privasi")
             Spacer(modifier = Modifier.height(8.dp))
             SettingsGroupCard {
-                SettingsMenuRow(
-                    icon = Icons.Rounded.Person,
-                    iconBg = NiteniMaroonSoft,
-                    iconTint = NiteniMaroon,
-                    title = "Profil & Foto",
-                    subtitle = if (userPreferences.userName.isNotBlank()) {
-                        "Sapaan: Halo, ${userPreferences.userName}"
-                    } else {
-                        "Atur nama sapaan & foto profil lokal"
-                    },
-                    onClick = { showEditProfileDialog = true }
-                )
-
-                HorizontalDivider(
-                    color = NiteniDivider,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-
                 // Mode Privasi Toggle Row
                 Row(
                     modifier = Modifier
@@ -311,6 +302,66 @@ fun SettingsScreen(
                     Switch(
                         checked = userPreferences.isPrivacyMode,
                         onCheckedChange = onTogglePrivacyMode,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = NiteniMaroon,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = NiteniBorder
+                        )
+                    )
+                }
+
+                HorizontalDivider(
+                    color = NiteniDivider,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Aksi Cepat Toggle Row (default OFF)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggleShowQuickActions(!userPreferences.showQuickActions) }
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(NiteniApricotSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = NiteniMaroon,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Aksi Cepat",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = NiteniInk
+                            )
+                            Text(
+                                text = "Tampilkan pintasan cepat di halaman Beranda",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NiteniInkSecondary
+                            )
+                        }
+                    }
+
+                    Switch(
+                        checked = userPreferences.showQuickActions,
+                        onCheckedChange = onToggleShowQuickActions,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = NiteniMaroon,
