@@ -1,0 +1,373 @@
+package com.niteni.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.niteni.app.data.local.entity.TransactionType
+import com.niteni.app.data.local.entity.TransactionWithCategory
+import com.niteni.app.ui.components.InteractiveDonutChartSection
+import com.niteni.app.ui.components.MonthSelectorHeader
+import com.niteni.app.ui.components.TransactionRowItem
+import com.niteni.app.ui.theme.NiteniBorder
+import com.niteni.app.ui.theme.NiteniCanvas
+import com.niteni.app.ui.theme.NiteniDivider
+import com.niteni.app.ui.theme.NiteniExpense
+import com.niteni.app.ui.theme.NiteniExpenseSoft
+import com.niteni.app.ui.theme.NiteniIncome
+import com.niteni.app.ui.theme.NiteniIncomeSoft
+import com.niteni.app.ui.theme.NiteniInk
+import com.niteni.app.ui.theme.NiteniInkMuted
+import com.niteni.app.ui.theme.NiteniInkSecondary
+import com.niteni.app.ui.theme.NiteniSurface
+import com.niteni.app.ui.theme.NiteniSurfaceSubtle
+import com.niteni.app.ui.viewmodel.AnalyticsUiState
+import com.niteni.app.ui.viewmodel.MutationFilter
+import com.niteni.app.util.CurrencyFormatter
+
+@Composable
+fun AnalyticsScreen(
+    state: AnalyticsUiState,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectChartType: (TransactionType) -> Unit,
+    onSelectMutationFilter: (MutationFilter) -> Unit,
+    onTransactionClick: (TransactionWithCategory) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedSliceIndex by remember(state.selectedMonth, state.chartType) {
+        mutableStateOf<Int?>(null)
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(NiteniCanvas),
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 16.dp,
+            bottom = 104.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Header + Shared Month Selector
+        item {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Analisis & Mutasi",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = NiteniInk
+                )
+                Text(
+                    text = "Proporsi kategori dan ringkasan arus kas bulanan",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NiteniInkSecondary
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                MonthSelectorHeader(
+                    monthLabel = state.monthLabel,
+                    onPreviousMonth = onPreviousMonth,
+                    onNextMonth = onNextMonth
+                )
+            }
+        }
+
+        // Donut Chart Bento Card
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = NiteniSurface,
+                border = BorderStroke(1.dp, NiteniBorder)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Proporsi",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = NiteniInk
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(NiteniSurfaceSubtle)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            ChartTypePill(
+                                label = "Pengeluaran",
+                                selected = state.chartType == TransactionType.EXPENSE,
+                                onClick = { onSelectChartType(TransactionType.EXPENSE) }
+                            )
+                            ChartTypePill(
+                                label = "Pemasukan",
+                                selected = state.chartType == TransactionType.INCOME,
+                                onClick = { onSelectChartType(TransactionType.INCOME) }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    InteractiveDonutChartSection(
+                        slices = state.chartSlices,
+                        totalAmount = state.chartTotal,
+                        centerTitle = if (state.chartType == TransactionType.EXPENSE) {
+                            "Total Pengeluaran"
+                        } else {
+                            "Total Pemasukan"
+                        },
+                        selectedIndex = selectedSliceIndex,
+                        onSelectIndex = { selectedSliceIndex = it }
+                    )
+                }
+            }
+        }
+
+        // Daily Average Insight Card
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = NiteniSurface,
+                border = BorderStroke(1.dp, NiteniBorder)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp)
+                ) {
+                    Text(
+                        text = "Ringkasan Rata-Rata Harian",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NiteniInk
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = state.dailyDivisorInfo.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NiteniInkMuted
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        DailyInsightTile(
+                            label = "Pengeluaran / hari",
+                            value = CurrencyFormatter.formatRupiah(state.dailyExpenseAverage),
+                            accentColor = NiteniExpense,
+                            bgColor = NiteniExpenseSoft.copy(alpha = 0.65f),
+                            modifier = Modifier.weight(1f)
+                        )
+                        DailyInsightTile(
+                            label = "Pemasukan / hari",
+                            value = CurrencyFormatter.formatRupiah(state.dailyIncomeAverage),
+                            accentColor = NiteniIncome,
+                            bgColor = NiteniIncomeSoft.copy(alpha = 0.65f),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Mutasi Section Header + Quick Filter Pills
+        item {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Mutasi Bulanan",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = NiteniInk
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MutationFilter.entries.forEach { filter ->
+                        val selected = state.mutationFilter == filter
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selected) NiteniInk else NiteniSurface,
+                            border = BorderStroke(1.dp, if (selected) NiteniInk else NiteniBorder),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onSelectMutationFilter(filter) }
+                        ) {
+                            Text(
+                                text = filter.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) NiteniCanvas else NiteniInkSecondary,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Grouped Chronological Mutations
+        if (state.groupedMutations.isEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = NiteniSurface,
+                    border = BorderStroke(1.dp, NiteniBorder)
+                ) {
+                    Text(
+                        text = "Belum ada mutasi yang sesuai untuk ${state.monthLabel}.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NiteniInkSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp)
+                    )
+                }
+            }
+        } else {
+            items(
+                items = state.groupedMutations,
+                key = { it.dateKey.toString() }
+            ) { group ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = group.headerLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NiteniInkSecondary
+                        )
+                        if (group.dayTotalExpense > 0L) {
+                            Text(
+                                text = "-${CurrencyFormatter.formatRupiah(group.dayTotalExpense)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NiteniInkMuted
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = NiteniSurface,
+                        border = BorderStroke(1.dp, NiteniBorder)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            group.items.forEachIndexed { idx, tx ->
+                                TransactionRowItem(
+                                    item = tx,
+                                    onClick = { onTransactionClick(tx) }
+                                )
+                                if (idx < group.items.lastIndex) {
+                                    HorizontalDivider(
+                                        color = NiteniDivider,
+                                        thickness = 1.dp,
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChartTypePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) NiteniInk else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) NiteniCanvas else NiteniInkSecondary
+        )
+    }
+}
+
+@Composable
+private fun DailyInsightTile(
+    label: String,
+    value: String,
+    accentColor: Color,
+    bgColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor)
+            .padding(14.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = accentColor
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = NiteniInk
+        )
+    }
+}

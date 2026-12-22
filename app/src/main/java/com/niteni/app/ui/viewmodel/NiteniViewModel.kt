@@ -1,0 +1,326 @@
+package com.niteni.app.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.niteni.app.data.local.entity.CategoryEntity
+import com.niteni.app.data.local.entity.TransactionType
+import com.niteni.app.data.local.entity.TransactionWithCategory
+import com.niteni.app.data.repository.NiteniRepository
+import com.niteni.app.util.DateMetricsCalculator
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NiteniViewModel(
+    private val repository: NiteniRepository
+) : ViewModel() {
+
+    private val _selectedMonth = MutableStateFlow(YearMonth.now())
+    val selectedMonth: StateFlow<YearMonth> = _selectedMonth.asStateFlow()
+
+    private val _dashboardCategoryType = MutableStateFlow(TransactionType.EXPENSE)
+    private val _analyticsChartType = MutableStateFlow(TransactionType.EXPENSE)
+    private val _mutationFilter = MutableStateFlow(MutationFilter.ALL)
+
+    private val monthTransactions: Flow<List<TransactionWithCategory>> =
+        _selectedMonth.flatMapLatest { month ->
+            val (start, end) = DateMetricsCalculator.monthDateRangeMillis(month)
+            repository.observeTransactionsInRange(start, end)
+        }
+
+    val allCategories: StateFlow<List<CategoryEntity>> =
+        repository.observeAllCategories()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val historySuggestions: StateFlow<List<AutocompleteSuggestion>> =
+        repository.observeAllTransactions()
+            .map { list ->
+                val seen = LinkedHashMap<String, AutocompleteSuggestion>()
+                for (item in list) {
+                    val key = item.transaction.title.trim().lowercase()
+                    if (key.isNotEmpty() && !seen.containsKey(key)) {
+                        seen[key] = AutocompleteSuggestion(
+                            title = item.transaction.title.trim(),
+                            amount = item.transaction.amount,
+                            type = item.transaction.type,
+                            categoryName = item.category?.name ?: "Lainnya",
+                            categoryColorHex = item.category?.colorHex ?: "#EFE7DC"
+                        )
+                    }
+                }
+                seen.values.toList()
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val dashboardState: StateFlow<DashboardUiState> =
+        combine(
+            _selectedMonth,
+            _dashboardCategoryType,
+            monthTransactions
+        ) { month, categoryType, transactions ->
+            val today = LocalDate.now()
+            val divisorInfo = DateMetricsCalculator.calculateDailyDivisor(month, today)
+            val totalExpense = transactions
+                .filter { it.transaction.type == TransactionType.EXPENSE }
+                .sumOf { it.transaction.amount }
+            val totalIncome = transactions
+                .filter { it.transaction.type == TransactionType.INCOME }
+                .sumOf { it.transaction.amount }
+
+            val summaries = buildCategorySummaries(transactions, categoryType)
+
+            DashboardUiState(
+                selectedMonth = month,
+                monthLabel = DateMetricsCalculator.formatMonthYearId(month),
+                totalExpense = totalExpense,
+                totalIncome = totalIncome,
+                netBalance = totalIncome - totalExpense,
+                dailyExpenseAverage = DateMetricsCalculator.dailyAverage(totalExpense, divisorInfo.divisorDays),
+                dailyIncomeAverage = DateMetricsCalculator.dailyAverage(totalIncome, divisorInfo.divisorDays),
+                dailyDivisorInfo = divisorInfo,
+                selectedCategoryType = categoryType,
+                categorySummaries = summaries,
+                isLoading = false
+            )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DashboardUiState(
+                selectedMonth = YearMonth.now(),
+                monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now())
+            )
+        )
+
+    val analyticsState: StateFlow<AnalyticsUiState> =
+        combine(
+            _selectedMonth,
+            _analyticsChartType,
+            _mutationFilter,
+            monthTransactions
+        ) { month, chartType, mutationFilter, transactions ->
+            val today = LocalDate.now()
+            val divisorInfo = DateMetricsCalculator.calculateDailyDivisor(month, today)
+            val totalExpense = transactions
+                .filter { it.transaction.type == TransactionType.EXPENSE }
+                .sumOf { it.transaction.amount }
+            val totalIncome = transactions
+                .filter { it.transaction.type == TransactionType.INCOME }
+                .sumOf { it.transaction.amount }
+
+            val chartSlices = buildCategorySummaries(transactions, chartType)
+            val chartTotal = if (chartType == TransactionType.EXPENSE) totalExpense else totalIncome
+
+            val filteredMutations = when (mutationFilter) {
+                MutationFilter.ALL -> transactions
+                MutationFilter.EXPENSE -> transactions.filter { it.transaction.type == TransactionType.EXPENSE }
+                MutationFilter.INCOME -> transactions.filter { it.transaction.type == TransactionType.INCOME }
+            }
+
+            AnalyticsUiState(
+                selectedMonth = month,
+                monthLabel = DateMetricsCalculator.formatMonthYearId(month),
+                chartType = chartType,
+                chartTotal = chartTotal,
+                chartSlices = chartSlices,
+                totalExpense = totalExpense,
+                totalIncome = totalIncome,
+                dailyExpenseAverage = DateMetricsCalculator.dailyAverage(totalExpense, divisorInfo.divisorDays),
+                dailyIncomeAverage = DateMetricsCalculator.dailyAverage(totalIncome, divisorInfo.divisorDays),
+                dailyDivisorInfo = divisorInfo,
+                mutationFilter = mutationFilter,
+                groupedMutations = groupTransactionsByDate(filteredMutations, today),
+                isLoading = false
+            )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AnalyticsUiState(
+                selectedMonth = YearMonth.now(),
+                monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now())
+            )
+        )
+
+    fun observeCategoryDetail(categoryId: Long): Flow<CategoryDetailUiState> {
+        return combine(
+            repository.observeCategoryById(categoryId),
+            _selectedMonth,
+            monthTransactions
+        ) { category, month, allMonthTx ->
+            val today = LocalDate.now()
+            val categoryTx = allMonthTx.filter { it.transaction.categoryId == categoryId }
+            val totalCategoryAmount = categoryTx.sumOf { it.transaction.amount }
+            val typeTotal = if (category != null) {
+                allMonthTx
+                    .filter { it.transaction.type == category.type }
+                    .sumOf { it.transaction.amount }
+            } else {
+                0L
+            }
+            val pct = if (typeTotal > 0L) (totalCategoryAmount.toFloat() / typeTotal.toFloat()) * 100f else 0f
+
+            CategoryDetailUiState(
+                category = category,
+                selectedMonth = month,
+                monthLabel = DateMetricsCalculator.formatMonthYearId(month),
+                totalAmount = totalCategoryAmount,
+                transactionCount = categoryTx.size,
+                percentageOfMonthType = pct,
+                groupedTransactions = groupTransactionsByDate(categoryTx, today),
+                isLoading = false
+            )
+        }
+    }
+
+    fun previousMonth() {
+        _selectedMonth.value = _selectedMonth.value.minusMonths(1)
+    }
+
+    fun nextMonth() {
+        _selectedMonth.value = _selectedMonth.value.plusMonths(1)
+    }
+
+    fun setDashboardCategoryType(type: TransactionType) {
+        _dashboardCategoryType.value = type
+    }
+
+    fun setAnalyticsChartType(type: TransactionType) {
+        _analyticsChartType.value = type
+    }
+
+    fun setMutationFilter(filter: MutationFilter) {
+        _mutationFilter.value = filter
+    }
+
+    fun saveTransaction(
+        editingTransactionId: Long?,
+        title: String,
+        amount: Long,
+        type: TransactionType,
+        categoryName: String,
+        dateMillis: Long,
+        note: String
+    ) {
+        if (amount <= 0L) return
+        viewModelScope.launch {
+            repository.saveTransactionWithSmartCategory(
+                editingTransactionId = editingTransactionId,
+                title = title,
+                amount = amount,
+                type = type,
+                categoryNameInput = categoryName,
+                dateMillis = dateMillis,
+                note = note
+            )
+        }
+    }
+
+    fun deleteTransaction(id: Long) {
+        viewModelScope.launch {
+            repository.deleteTransaction(id)
+        }
+    }
+
+    fun updateCategory(
+        category: CategoryEntity,
+        newName: String,
+        newColorHex: String,
+        newIconName: String
+    ) {
+        val cleanName = newName.trim()
+        if (cleanName.isEmpty()) return
+        viewModelScope.launch {
+            repository.updateCategory(
+                category.copy(
+                    name = cleanName,
+                    colorHex = newColorHex,
+                    iconName = newIconName
+                )
+            )
+        }
+    }
+
+    fun deleteCategory(category: CategoryEntity) {
+        viewModelScope.launch {
+            repository.deleteCategory(category)
+        }
+    }
+
+    private fun buildCategorySummaries(
+        transactions: List<TransactionWithCategory>,
+        type: TransactionType
+    ): List<CategorySummaryItem> {
+        val filtered = transactions.filter { it.transaction.type == type }
+        val totalOfType = filtered.sumOf { it.transaction.amount }
+        if (filtered.isEmpty()) return emptyList()
+
+        return filtered
+            .groupBy { it.category?.id ?: -1L }
+            .map { (_, items) ->
+                val cat = items.firstOrNull()?.category
+                val sum = items.sumOf { it.transaction.amount }
+                val pct = if (totalOfType > 0L) (sum.toFloat() / totalOfType.toFloat()) * 100f else 0f
+                CategorySummaryItem(
+                    category = cat,
+                    displayName = cat?.name ?: "Tanpa Kategori",
+                    colorHex = cat?.colorHex ?: "#EFE7DC",
+                    iconName = cat?.iconName ?: "tag",
+                    transactionCount = items.size,
+                    totalAmount = sum,
+                    percentage = pct
+                )
+            }
+            .sortedByDescending { it.totalAmount }
+    }
+
+    private fun groupTransactionsByDate(
+        transactions: List<TransactionWithCategory>,
+        today: LocalDate
+    ): List<DateGroupedTransactions> {
+        if (transactions.isEmpty()) return emptyList()
+
+        return transactions
+            .groupBy { DateMetricsCalculator.millisToLocalDate(it.transaction.dateMillis) }
+            .entries
+            .sortedByDescending { it.key }
+            .map { (date, items) ->
+                val expenseSum = items
+                    .filter { it.transaction.type == TransactionType.EXPENSE }
+                    .sumOf { it.transaction.amount }
+                val incomeSum = items
+                    .filter { it.transaction.type == TransactionType.INCOME }
+                    .sumOf { it.transaction.amount }
+
+                DateGroupedTransactions(
+                    dateKey = date,
+                    headerLabel = DateMetricsCalculator.formatDateHeaderId(date, today),
+                    dayTotalExpense = expenseSum,
+                    dayTotalIncome = incomeSum,
+                    items = items
+                )
+            }
+    }
+}
+
+class NiteniViewModelFactory(
+    private val repository: NiteniRepository
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(NiteniViewModel::class.java)) {
+            return NiteniViewModel(repository) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+    }
+}
