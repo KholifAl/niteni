@@ -33,12 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.niteni.app.ui.theme.NiteniBorder
+import com.niteni.app.ui.theme.NiteniCanvas
 import com.niteni.app.ui.theme.NiteniDivider
 import com.niteni.app.ui.theme.NiteniExpense
-import com.niteni.app.ui.theme.NiteniExpenseBorder
 import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
-import com.niteni.app.ui.theme.NiteniIncomeBorder
 import com.niteni.app.ui.theme.NiteniIncomeSoft
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
@@ -60,11 +59,7 @@ fun SummaryBentoCard(
     dailyDivisorInfo: DailyDivisorInfo,
     modifier: Modifier = Modifier
 ) {
-    val netColor = when {
-        netBalance > 0L -> NiteniIncome
-        netBalance < 0L -> NiteniExpense
-        else -> NiteniInk
-    }
+    val netColor = if (netBalance < 0L) NiteniExpense else NiteniInk
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -105,7 +100,6 @@ fun SummaryBentoCard(
                     subText = "${CurrencyFormatter.formatRupiah(dailyExpenseAverage)} / hari",
                     accentColor = NiteniExpense,
                     softTint = NiteniExpenseSoft,
-                    borderColor = NiteniExpenseBorder,
                     icon = Icons.Rounded.TrendingDown,
                     modifier = Modifier.weight(1f)
                 )
@@ -116,7 +110,6 @@ fun SummaryBentoCard(
                     subText = "${CurrencyFormatter.formatRupiah(dailyIncomeAverage)} / hari",
                     accentColor = NiteniIncome,
                     softTint = NiteniIncomeSoft,
-                    borderColor = NiteniIncomeBorder,
                     icon = Icons.Rounded.TrendingUp,
                     modifier = Modifier.weight(1f)
                 )
@@ -144,11 +137,7 @@ fun DailySummaryBentoCard(
     totalCount: Int,
     modifier: Modifier = Modifier
 ) {
-    val netColor = when {
-        netBalance > 0L -> NiteniIncome
-        netBalance < 0L -> NiteniExpense
-        else -> NiteniInk
-    }
+    val netColor = if (netBalance < 0L) NiteniExpense else NiteniInk
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -209,7 +198,6 @@ fun DailySummaryBentoCard(
                     subText = "$expenseCount catatan keluar",
                     accentColor = NiteniExpense,
                     softTint = NiteniExpenseSoft,
-                    borderColor = NiteniExpenseBorder,
                     icon = Icons.Rounded.TrendingDown,
                     modifier = Modifier.weight(1f)
                 )
@@ -220,7 +208,6 @@ fun DailySummaryBentoCard(
                     subText = "$incomeCount catatan masuk",
                     accentColor = NiteniIncome,
                     softTint = NiteniIncomeSoft,
-                    borderColor = NiteniIncomeBorder,
                     icon = Icons.Rounded.TrendingUp,
                     modifier = Modifier.weight(1f)
                 )
@@ -236,15 +223,14 @@ private fun MetricSubCard(
     subText: String,
     accentColor: Color,
     softTint: Color,
-    borderColor: Color,
     icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(softTint)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .background(NiteniCanvas)
+            .border(1.dp, NiteniBorder, RoundedCornerShape(16.dp))
             .padding(14.dp)
     ) {
         Row(
@@ -252,24 +238,24 @@ private fun MetricSubCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
-                    .background(accentColor),
+                    .background(softTint),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(13.dp)
+                    tint = accentColor,
+                    modifier = Modifier.size(14.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = accentColor,
-                fontWeight = FontWeight.Bold
+                color = NiteniInkSecondary,
+                fontWeight = FontWeight.Medium
             )
         }
 
@@ -289,7 +275,7 @@ private fun MetricSubCard(
         Text(
             text = subText,
             style = MaterialTheme.typography.bodySmall,
-            color = NiteniInkSecondary,
+            color = NiteniInkMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

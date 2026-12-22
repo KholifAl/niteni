@@ -14,19 +14,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +45,7 @@ import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
 import com.niteni.app.ui.theme.NiteniDivider
 import com.niteni.app.ui.theme.NiteniExpense
-import com.niteni.app.ui.theme.NiteniExpenseBorder
-import com.niteni.app.ui.theme.NiteniExpenseSoft
 import com.niteni.app.ui.theme.NiteniIncome
-import com.niteni.app.ui.theme.NiteniIncomeBorder
-import com.niteni.app.ui.theme.NiteniIncomeSoft
 import com.niteni.app.ui.theme.NiteniInk
 import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
@@ -55,6 +53,7 @@ import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.AnalyticsUiState
 import com.niteni.app.ui.viewmodel.MutationFilter
+import com.niteni.app.util.CategoryCatalog
 import com.niteni.app.util.CurrencyFormatter
 
 @Composable
@@ -64,12 +63,12 @@ fun AnalyticsScreen(
     onNextMonth: () -> Unit,
     onSelectChartType: (TransactionType) -> Unit,
     onSelectMutationFilter: (MutationFilter) -> Unit,
+    onToggleCategorySlice: (Long?) -> Unit,
+    onClearCategoryFilter: () -> Unit,
+    onExportClick: () -> Unit,
     onTransactionClick: (TransactionWithCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedSliceIndex by remember(state.selectedMonth, state.chartType) {
-        mutableStateOf<Int?>(null)
-    }
 
     LazyColumn(
         modifier = modifier
@@ -86,11 +85,46 @@ fun AnalyticsScreen(
         // Header + Shared Month Selector
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Analisis & Mutasi",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = NiteniInk
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Analisis & Mutasi",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = NiteniInk
+                    )
+
+                    Surface(
+                        shape = CircleShape,
+                        color = NiteniSurface,
+                        border = BorderStroke(1.dp, NiteniBorder),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onExportClick)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FileDownload,
+                                contentDescription = "Export laporan",
+                                tint = NiteniInk,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Export",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NiteniInk,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Proporsi kategori dan ringkasan arus kas bulanan",
                     style = MaterialTheme.typography.bodySmall,
@@ -161,8 +195,15 @@ fun AnalyticsScreen(
                         } else {
                             "Total Pemasukan"
                         },
-                        selectedIndex = selectedSliceIndex,
-                        onSelectIndex = { selectedSliceIndex = it }
+                        selectedIndex = state.selectedSliceIndex,
+                        onSelectIndex = { idx ->
+                            val categoryKey = idx?.let { index ->
+                                state.chartSlices.getOrNull(index)?.let { slice ->
+                                    slice.category?.id ?: -1L
+                                }
+                            }
+                            onToggleCategorySlice(categoryKey)
+                        }
                     )
                 }
             }
@@ -203,16 +244,12 @@ fun AnalyticsScreen(
                             label = "Pengeluaran / hari",
                             value = CurrencyFormatter.formatRupiah(state.dailyExpenseAverage),
                             accentColor = NiteniExpense,
-                            bgColor = NiteniExpenseSoft,
-                            borderColor = NiteniExpenseBorder,
                             modifier = Modifier.weight(1f)
                         )
                         DailyInsightTile(
                             label = "Pemasukan / hari",
                             value = CurrencyFormatter.formatRupiah(state.dailyIncomeAverage),
                             accentColor = NiteniIncome,
-                            bgColor = NiteniIncomeSoft,
-                            borderColor = NiteniIncomeBorder,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -234,7 +271,7 @@ fun AnalyticsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MutationFilter.entries.forEach { filter ->
-                        val selected = state.mutationFilter == filter
+                        val selected = state.selectedCategorySlice == null && state.mutationFilter == filter
                         val activeBg = when (filter) {
                             MutationFilter.EXPENSE -> NiteniExpense
                             MutationFilter.INCOME -> NiteniIncome
@@ -257,12 +294,54 @@ fun AnalyticsScreen(
                         }
                     }
                 }
+
+                state.selectedCategorySlice?.let { activeSlice ->
+                    val swatch = CategoryCatalog.resolveColorSwatch(activeSlice.colorHex)
+                    val icon = CategoryCatalog.resolveIcon(activeSlice.iconName)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = swatch.backgroundColor,
+                        border = BorderStroke(1.dp, swatch.foregroundTint.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onClearCategoryFilter)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = swatch.foregroundTint,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Kategori: ${activeSlice.displayName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NiteniInk,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Hapus filter kategori",
+                                tint = swatch.foregroundTint,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 
         // Grouped Chronological Mutations
         if (state.groupedMutations.isEmpty()) {
             item {
+                val emptyText = state.selectedCategorySlice?.let { slice ->
+                    "Belum ada mutasi pada kategori ${slice.displayName} di ${state.monthLabel}."
+                } ?: "Belum ada mutasi yang sesuai untuk ${state.monthLabel}."
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -270,7 +349,7 @@ fun AnalyticsScreen(
                     border = BorderStroke(1.dp, NiteniBorder)
                 ) {
                     Text(
-                        text = "Belum ada mutasi yang sesuai untuk ${state.monthLabel}.",
+                        text = emptyText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = NiteniInkSecondary,
                         textAlign = TextAlign.Center,
@@ -363,23 +442,32 @@ private fun DailyInsightTile(
     label: String,
     value: String,
     accentColor: Color,
-    bgColor: Color,
-    borderColor: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .background(NiteniCanvas)
+            .border(1.dp, NiteniBorder, RoundedCornerShape(16.dp))
             .padding(14.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = accentColor
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = NiteniInkSecondary
+            )
+        }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = value,

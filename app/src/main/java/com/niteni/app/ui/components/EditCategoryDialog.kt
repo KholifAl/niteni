@@ -44,6 +44,7 @@ import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
 import com.niteni.app.ui.theme.NiteniDanger
 import com.niteni.app.ui.theme.NiteniInk
+import com.niteni.app.ui.theme.NiteniInkMuted
 import com.niteni.app.ui.theme.NiteniInkSecondary
 import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
@@ -187,10 +188,15 @@ fun EditCategoryDialog(
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = NiteniInk,
-                    contentColor = NiteniCanvas
+                    contentColor = NiteniCanvas,
+                    disabledContainerColor = NiteniSurfaceSubtle,
+                    disabledContentColor = NiteniInkMuted
                 )
             ) {
-                Text("Simpan")
+                Text(
+                    text = "Simpan",
+                    color = if (name.trim().isNotEmpty()) NiteniCanvas else NiteniInkMuted
+                )
             }
         },
         dismissButton = {
@@ -237,7 +243,10 @@ fun DeleteCategoryConfirmDialog(
                     contentColor = NiteniSurface
                 )
             ) {
-                Text("Hapus")
+                Text(
+                    text = "Hapus",
+                    color = NiteniSurface
+                )
             }
         },
         dismissButton = {

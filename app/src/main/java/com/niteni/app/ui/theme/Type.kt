@@ -15,32 +15,28 @@ val NiteniTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 30.sp,
         lineHeight = 36.sp,
-        letterSpacing = (-0.5).sp,
-        color = NiteniInk
+        letterSpacing = (-0.5).sp
     ),
     headlineLarge = TextStyle(
         fontFamily = NiteniSerifFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp,
-        color = NiteniInk
+        letterSpacing = (-0.4).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = NiteniSerifFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp,
-        color = NiteniInk
+        letterSpacing = (-0.3).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = NiteniSerifFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 19.sp,
         lineHeight = 25.sp,
-        letterSpacing = (-0.2).sp,
-        color = NiteniInk
+        letterSpacing = (-0.2).sp
     ),
     titleLarge = TextStyle(
         fontFamily = NiteniSansFamily,
@@ -48,8 +44,7 @@ val NiteniTypography = Typography(
         fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.2).sp,
-        fontFeatureSettings = "tnum",
-        color = NiteniInk
+        fontFeatureSettings = "tnum"
     ),
     titleMedium = TextStyle(
         fontFamily = NiteniSansFamily,
@@ -57,45 +52,39 @@ val NiteniTypography = Typography(
         fontSize = 15.sp,
         lineHeight = 21.sp,
         letterSpacing = (-0.1).sp,
-        fontFeatureSettings = "tnum",
-        color = NiteniInk
+        fontFeatureSettings = "tnum"
     ),
     titleSmall = TextStyle(
         fontFamily = NiteniSansFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        fontFeatureSettings = "tnum",
-        color = NiteniInk
+        fontFeatureSettings = "tnum"
     ),
     bodyLarge = TextStyle(
         fontFamily = NiteniSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp,
-        color = NiteniInk
+        lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = NiteniSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = NiteniInkSecondary
+        lineHeight = 19.sp
     ),
     bodySmall = TextStyle(
         fontFamily = NiteniSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
-        color = NiteniInkMuted
+        lineHeight = 16.sp
     ),
     labelLarge = TextStyle(
         fontFamily = NiteniSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        fontFeatureSettings = "tnum",
-        color = NiteniInk
+        fontFeatureSettings = "tnum"
     ),
     labelMedium = TextStyle(
         fontFamily = NiteniSansFamily,
@@ -103,8 +92,7 @@ val NiteniTypography = Typography(
         fontSize = 11.sp,
         lineHeight = 15.sp,
         letterSpacing = 0.2.sp,
-        fontFeatureSettings = "tnum",
-        color = NiteniInkSecondary
+        fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
         fontFamily = NiteniSansFamily,
@@ -112,7 +100,6 @@ val NiteniTypography = Typography(
         fontSize = 10.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.3.sp,
-        fontFeatureSettings = "tnum",
-        color = NiteniInkMuted
+        fontFeatureSettings = "tnum"
     )
 )

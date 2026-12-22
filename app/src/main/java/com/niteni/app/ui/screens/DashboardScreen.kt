@@ -13,21 +13,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +43,7 @@ import com.niteni.app.data.local.entity.TransactionWithCategory
 import com.niteni.app.ui.components.CategoryBentoCard
 import com.niteni.app.ui.components.DailySummaryBentoCard
 import com.niteni.app.ui.components.MonthSelectorHeader
+import com.niteni.app.ui.components.NiteniDatePickerDialog
 import com.niteni.app.ui.components.SummaryBentoCard
 import com.niteni.app.ui.components.TransactionRowItem
 import com.niteni.app.ui.theme.NiteniBorder
@@ -60,7 +60,6 @@ import com.niteni.app.ui.viewmodel.DashboardUiState
 import com.niteni.app.util.DateMetricsCalculator
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     state: DashboardUiState,
@@ -73,6 +72,7 @@ fun DashboardScreen(
     onJumpToToday: () -> Unit,
     onSelectCategoryType: (TransactionType) -> Unit,
     onCategoryClick: (Long) -> Unit,
+    onExportClick: () -> Unit,
     onTransactionClick: (TransactionWithCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -100,46 +100,69 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Niteni",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = NiteniInk
-                        )
-                        Text(
-                            text = "Catatan keuangan harian yang cerah & terukur",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NiteniInkSecondary
-                        )
-                    }
+                    Text(
+                        text = "Niteni",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = NiteniInk
+                    )
 
-                    // Harian | Bulanan Toggle
                     Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(NiteniSurfaceSubtle)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        DashboardPeriodMode.entries.forEach { mode ->
-                            val selected = state.periodMode == mode
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (selected) NiteniInk else Color.Transparent)
-                                    .clickable { onSelectPeriodMode(mode) }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = mode.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) Color.White else NiteniInkSecondary
+                        Surface(
+                            shape = CircleShape,
+                            color = NiteniSurface,
+                            border = BorderStroke(1.dp, NiteniBorder),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onExportClick)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FileDownload,
+                                    contentDescription = "Export laporan",
+                                    tint = NiteniInk,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                            }
+                        }
+
+                        // Harian | Bulanan Toggle
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(NiteniSurfaceSubtle)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            DashboardPeriodMode.entries.forEach { mode ->
+                                val selected = state.periodMode == mode
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) NiteniInk else Color.Transparent)
+                                        .clickable { onSelectPeriodMode(mode) }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) Color.White else NiteniInkSecondary
+                                    )
+                                }
                             }
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Catatan keuangan harian yang cerah & terukur",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NiteniInkSecondary
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -376,31 +399,11 @@ fun DashboardScreen(
     }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = DateMetricsCalculator.localDateToUtcPickerMillis(state.selectedDate)
+        NiteniDatePickerDialog(
+            initialDate = state.selectedDate,
+            onDismiss = { showDatePicker = false },
+            onConfirm = onSelectDate
         )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { utcMillis ->
-                            onSelectDate(DateMetricsCalculator.utcPickerMillisToLocalDate(utcMillis))
-                        }
-                        showDatePicker = false
-                    }
-                ) {
-                    Text("Pilih", color = NiteniInk)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Batal", color = NiteniInkSecondary)
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
     }
 }
 

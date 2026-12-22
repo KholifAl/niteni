@@ -45,7 +45,7 @@ data class DateGroupedTransactions(
 )
 
 data class DashboardUiState(
-    val periodMode: DashboardPeriodMode = DashboardPeriodMode.MONTHLY,
+    val periodMode: DashboardPeriodMode = DashboardPeriodMode.DAILY,
     val selectedMonth: YearMonth = YearMonth.now(),
     val monthLabel: String = "",
     val totalExpense: Long = 0L,
@@ -56,6 +56,7 @@ data class DashboardUiState(
     val dailyDivisorInfo: DailyDivisorInfo = DailyDivisorInfo(1, ""),
     val selectedCategoryType: TransactionType = TransactionType.EXPENSE,
     val categorySummaries: List<CategorySummaryItem> = emptyList(),
+    val monthTransactions: List<TransactionWithCategory> = emptyList(),
     val selectedDate: LocalDate = LocalDate.now(),
     val dateLabel: String = "",
     val isTodaySelected: Boolean = true,
@@ -72,12 +73,17 @@ data class AnalyticsUiState(
     val chartType: TransactionType = TransactionType.EXPENSE,
     val chartTotal: Long = 0L,
     val chartSlices: List<CategorySummaryItem> = emptyList(),
+    val selectedCategoryKey: Long? = null,
+    val selectedSliceIndex: Int? = null,
+    val selectedCategorySlice: CategorySummaryItem? = null,
     val totalExpense: Long = 0L,
     val totalIncome: Long = 0L,
     val dailyExpenseAverage: Long = 0L,
     val dailyIncomeAverage: Long = 0L,
     val dailyDivisorInfo: DailyDivisorInfo = DailyDivisorInfo(1, ""),
     val mutationFilter: MutationFilter = MutationFilter.ALL,
+    val allMonthTransactions: List<TransactionWithCategory> = emptyList(),
+    val filteredTransactions: List<TransactionWithCategory> = emptyList(),
     val groupedMutations: List<DateGroupedTransactions> = emptyList(),
     val isLoading: Boolean = true
 )

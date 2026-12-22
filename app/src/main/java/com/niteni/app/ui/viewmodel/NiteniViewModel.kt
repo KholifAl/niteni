@@ -30,12 +30,13 @@ class NiteniViewModel(
     private val _selectedMonth = MutableStateFlow(YearMonth.now())
     val selectedMonth: StateFlow<YearMonth> = _selectedMonth.asStateFlow()
 
-    private val _dashboardPeriodMode = MutableStateFlow(DashboardPeriodMode.MONTHLY)
+    private val _dashboardPeriodMode = MutableStateFlow(DashboardPeriodMode.DAILY)
     private val _selectedDate = MutableStateFlow(LocalDate.now())
 
     private val _dashboardCategoryType = MutableStateFlow(TransactionType.EXPENSE)
     private val _analyticsChartType = MutableStateFlow(TransactionType.EXPENSE)
     private val _mutationFilter = MutableStateFlow(MutationFilter.ALL)
+    private val _selectedAnalyticsCategoryKey = MutableStateFlow<Long?>(null)
 
     private val monthTransactions: Flow<List<TransactionWithCategory>> =
         _selectedMonth.flatMapLatest { month ->
@@ -124,6 +125,7 @@ class NiteniViewModel(
                 dailyDivisorInfo = divisorInfo,
                 selectedCategoryType = categoryType,
                 categorySummaries = summaries,
+                monthTransactions = transactions,
                 selectedDate = selectedDate,
                 dateLabel = DateMetricsCalculator.formatFullDateId(selectedDate, today),
                 isTodaySelected = selectedDate == today,
@@ -149,8 +151,9 @@ class NiteniViewModel(
             _selectedMonth,
             _analyticsChartType,
             _mutationFilter,
+            _selectedAnalyticsCategoryKey,
             monthTransactions
-        ) { month, chartType, mutationFilter, transactions ->
+        ) { month, chartType, mutationFilter, selectedCategoryKey, transactions ->
             val today = LocalDate.now()
             val divisorInfo = DateMetricsCalculator.calculateDailyDivisor(month, today)
             val totalExpense = transactions
@@ -163,10 +166,22 @@ class NiteniViewModel(
             val chartSlices = buildCategorySummaries(transactions, chartType)
             val chartTotal = if (chartType == TransactionType.EXPENSE) totalExpense else totalIncome
 
-            val filteredMutations = when (mutationFilter) {
-                MutationFilter.ALL -> transactions
-                MutationFilter.EXPENSE -> transactions.filter { it.transaction.type == TransactionType.EXPENSE }
-                MutationFilter.INCOME -> transactions.filter { it.transaction.type == TransactionType.INCOME }
+            val matchedIndex = selectedCategoryKey?.let { key ->
+                chartSlices.indexOfFirst { (it.category?.id ?: -1L) == key }.takeIf { it >= 0 }
+            }
+            val selectedSlice = matchedIndex?.let { chartSlices.getOrNull(it) }
+            val activeCategoryKey = if (selectedSlice != null) selectedCategoryKey else null
+
+            val filteredMutations = if (activeCategoryKey != null) {
+                transactions.filter {
+                    it.transaction.type == chartType && (it.category?.id ?: -1L) == activeCategoryKey
+                }
+            } else {
+                when (mutationFilter) {
+                    MutationFilter.ALL -> transactions
+                    MutationFilter.EXPENSE -> transactions.filter { it.transaction.type == TransactionType.EXPENSE }
+                    MutationFilter.INCOME -> transactions.filter { it.transaction.type == TransactionType.INCOME }
+                }
             }
 
             AnalyticsUiState(
@@ -175,12 +190,17 @@ class NiteniViewModel(
                 chartType = chartType,
                 chartTotal = chartTotal,
                 chartSlices = chartSlices,
+                selectedCategoryKey = activeCategoryKey,
+                selectedSliceIndex = matchedIndex,
+                selectedCategorySlice = selectedSlice,
                 totalExpense = totalExpense,
                 totalIncome = totalIncome,
                 dailyExpenseAverage = DateMetricsCalculator.dailyAverage(totalExpense, divisorInfo.divisorDays),
                 dailyIncomeAverage = DateMetricsCalculator.dailyAverage(totalIncome, divisorInfo.divisorDays),
                 dailyDivisorInfo = divisorInfo,
                 mutationFilter = mutationFilter,
+                allMonthTransactions = transactions,
+                filteredTransactions = filteredMutations,
                 groupedMutations = groupTransactionsByDate(filteredMutations, today),
                 isLoading = false
             )
@@ -226,10 +246,12 @@ class NiteniViewModel(
 
     fun previousMonth() {
         _selectedMonth.value = _selectedMonth.value.minusMonths(1)
+        _selectedAnalyticsCategoryKey.value = null
     }
 
     fun nextMonth() {
         _selectedMonth.value = _selectedMonth.value.plusMonths(1)
+        _selectedAnalyticsCategoryKey.value = null
     }
 
     fun setDashboardPeriodMode(mode: DashboardPeriodMode) {
@@ -265,10 +287,26 @@ class NiteniViewModel(
 
     fun setAnalyticsChartType(type: TransactionType) {
         _analyticsChartType.value = type
+        _selectedAnalyticsCategoryKey.value = null
     }
 
     fun setMutationFilter(filter: MutationFilter) {
         _mutationFilter.value = filter
+        _selectedAnalyticsCategoryKey.value = null
+    }
+
+    fun toggleAnalyticsCategory(categoryKey: Long?) {
+        _selectedAnalyticsCategoryKey.value = if (
+            categoryKey == null || _selectedAnalyticsCategoryKey.value == categoryKey
+        ) {
+            null
+        } else {
+            categoryKey
+        }
+    }
+
+    fun clearAnalyticsCategoryFilter() {
+        _selectedAnalyticsCategoryKey.value = null
     }
 
     fun saveTransaction(

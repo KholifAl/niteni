@@ -1,5 +1,8 @@
 package com.niteni.app.ui.navigation
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,14 +24,18 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -41,6 +48,7 @@ import androidx.navigation.navArgument
 import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
 import com.niteni.app.ui.components.AddTransactionBottomSheet
+import com.niteni.app.ui.components.ExportReportBottomSheet
 import com.niteni.app.ui.screens.AnalyticsScreen
 import com.niteni.app.ui.screens.CategoryDetailScreen
 import com.niteni.app.ui.screens.DashboardScreen
@@ -52,7 +60,14 @@ import com.niteni.app.ui.theme.NiteniSurface
 import com.niteni.app.ui.theme.NiteniSurfaceSubtle
 import com.niteni.app.ui.viewmodel.CategoryDetailUiState
 import com.niteni.app.ui.viewmodel.DashboardPeriodMode
+import com.niteni.app.ui.viewmodel.MutationFilter
 import com.niteni.app.ui.viewmodel.NiteniViewModel
+import com.niteni.app.util.ExportFormat
+import com.niteni.app.util.ExportReportRequest
+import com.niteni.app.util.TransactionReportExporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 private object NiteniRoutes {
@@ -69,10 +84,19 @@ private data class BottomNavDestination(
     val icon: ImageVector
 )
 
+private data class ExportSheetPayload(
+    val primaryRequest: ExportReportRequest,
+    val unfilteredRequest: ExportReportRequest? = null
+)
+
 @Composable
 fun NiteniAppRoot(
     viewModel: NiteniViewModel
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -88,6 +112,152 @@ fun NiteniAppRoot(
     var prefillType by remember { mutableStateOf(TransactionType.EXPENSE) }
     var prefillDate by remember { mutableStateOf(LocalDate.now()) }
 
+    var exportSheetPayload by remember { mutableStateOf<ExportSheetPayload?>(null) }
+    var pendingSaveRequest by remember { mutableStateOf<ExportReportRequest?>(null) }
+    var isExporting by remember { mutableStateOf(false) }
+
+    fun writeToSelectedUri(uri: android.net.Uri?, format: ExportFormat) {
+        val request = pendingSaveRequest
+        pendingSaveRequest = null
+        if (uri == null || request == null) return
+
+        coroutineScope.launch {
+            isExporting = true
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        TransactionReportExporter.writeReport(request, format, out)
+                    } ?: error("Tidak dapat membuka file tujuan")
+                }
+            }
+            isExporting = false
+            exportSheetPayload = null
+            val message = if (result.isSuccess) {
+                "Laporan ${format.label} berhasil disimpan"
+            } else {
+                "Gagal menyimpan ${format.label}"
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val pdfSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(ExportFormat.PDF.mimeType)
+    ) { uri ->
+        writeToSelectedUri(uri, ExportFormat.PDF)
+    }
+
+    val excelSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(ExportFormat.EXCEL.mimeType)
+    ) { uri ->
+        writeToSelectedUri(uri, ExportFormat.EXCEL)
+    }
+
+    fun launchSaveToDevice(request: ExportReportRequest, format: ExportFormat) {
+        pendingSaveRequest = request
+        val fileName = "${request.fileBaseName}.${format.extension}"
+        when (format) {
+            ExportFormat.PDF -> pdfSaveLauncher.launch(fileName)
+            ExportFormat.EXCEL -> excelSaveLauncher.launch(fileName)
+        }
+    }
+
+    fun launchShareFile(request: ExportReportRequest, format: ExportFormat) {
+        coroutineScope.launch {
+            isExporting = true
+            val shareResult = runCatching {
+                val uri = withContext(Dispatchers.IO) {
+                    TransactionReportExporter.writeToCacheForSharing(context, request, format)
+                }
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = format.mimeType
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "${request.title} - ${request.periodLabel}")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Bagikan Laporan ${format.label}"))
+            }
+            isExporting = false
+            exportSheetPayload = null
+            if (shareResult.isFailure) {
+                snackbarHostState.showSnackbar("Gagal membagikan laporan ${format.label}")
+            }
+        }
+    }
+
+    fun openDashboardExport() {
+        val request = if (dashboardState.periodMode == DashboardPeriodMode.DAILY) {
+            ExportReportRequest(
+                title = "Laporan Harian",
+                periodLabel = dashboardState.dateLabel,
+                fileBaseName = TransactionReportExporter.buildExportFileBaseName(dashboardState.dateLabel),
+                transactions = dashboardState.dailyTransactions,
+                totalIncome = dashboardState.dailyTotalIncome,
+                totalExpense = dashboardState.dailyTotalExpense,
+                netBalance = dashboardState.dailyNetBalance
+            )
+        } else {
+            ExportReportRequest(
+                title = "Laporan Bulanan",
+                periodLabel = dashboardState.monthLabel,
+                fileBaseName = TransactionReportExporter.buildExportFileBaseName(dashboardState.monthLabel),
+                transactions = dashboardState.monthTransactions,
+                totalIncome = dashboardState.totalIncome,
+                totalExpense = dashboardState.totalExpense,
+                netBalance = dashboardState.netBalance
+            )
+        }
+        exportSheetPayload = ExportSheetPayload(primaryRequest = request)
+    }
+
+    fun openAnalyticsExport() {
+        val activeCategory = analyticsState.selectedCategorySlice
+        val hasFilter = activeCategory != null || analyticsState.mutationFilter != MutationFilter.ALL
+
+        val allMonthRequest = ExportReportRequest(
+            title = "Laporan Bulanan",
+            periodLabel = analyticsState.monthLabel,
+            fileBaseName = TransactionReportExporter.buildExportFileBaseName(analyticsState.monthLabel),
+            transactions = analyticsState.allMonthTransactions,
+            totalIncome = analyticsState.totalIncome,
+            totalExpense = analyticsState.totalExpense,
+            netBalance = analyticsState.totalIncome - analyticsState.totalExpense
+        )
+
+        if (!hasFilter) {
+            exportSheetPayload = ExportSheetPayload(primaryRequest = allMonthRequest)
+        } else {
+            val filtered = analyticsState.filteredTransactions
+            val filteredIncome = filtered
+                .filter { it.transaction.type == TransactionType.INCOME }
+                .sumOf { it.transaction.amount }
+            val filteredExpense = filtered
+                .filter { it.transaction.type == TransactionType.EXPENSE }
+                .sumOf { it.transaction.amount }
+            val filterLabel = activeCategory?.let { "Kategori ${it.displayName}" }
+                ?: analyticsState.mutationFilter.label
+            val fileFilterSuffix = activeCategory?.displayName ?: analyticsState.mutationFilter.label
+
+            val filteredRequest = ExportReportRequest(
+                title = "Laporan Mutasi",
+                periodLabel = analyticsState.monthLabel,
+                filterSubtitle = filterLabel,
+                fileBaseName = TransactionReportExporter.buildExportFileBaseName(
+                    periodLabel = analyticsState.monthLabel,
+                    filterName = fileFilterSuffix
+                ),
+                transactions = filtered,
+                totalIncome = filteredIncome,
+                totalExpense = filteredExpense,
+                netBalance = filteredIncome - filteredExpense
+            )
+            exportSheetPayload = ExportSheetPayload(
+                primaryRequest = filteredRequest,
+                unfilteredRequest = allMonthRequest
+            )
+        }
+    }
+
     val bottomDestinations = remember {
         listOf(
             BottomNavDestination(NiteniRoutes.DASHBOARD, "Beranda", Icons.Rounded.GridView),
@@ -100,6 +270,7 @@ fun NiteniAppRoot(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = NiteniCanvas,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             if (isTopLevelTab) {
                 Column {
@@ -210,6 +381,7 @@ fun NiteniAppRoot(
                     onCategoryClick = { categoryId ->
                         navController.navigate(NiteniRoutes.categoryDetail(categoryId))
                     },
+                    onExportClick = ::openDashboardExport,
                     onTransactionClick = { tx ->
                         editingTransaction = tx
                         prefillCategoryName = tx.category?.name
@@ -230,6 +402,9 @@ fun NiteniAppRoot(
                     onNextMonth = viewModel::nextMonth,
                     onSelectChartType = viewModel::setAnalyticsChartType,
                     onSelectMutationFilter = viewModel::setMutationFilter,
+                    onToggleCategorySlice = viewModel::toggleAnalyticsCategory,
+                    onClearCategoryFilter = viewModel::clearAnalyticsCategoryFilter,
+                    onExportClick = ::openAnalyticsExport,
                     onTransactionClick = { tx ->
                         editingTransaction = tx
                         prefillCategoryName = tx.category?.name
@@ -314,6 +489,17 @@ fun NiteniAppRoot(
             onDelete = { txId ->
                 viewModel.deleteTransaction(txId)
             }
+        )
+    }
+
+    exportSheetPayload?.let { payload ->
+        ExportReportBottomSheet(
+            primaryRequest = payload.primaryRequest,
+            unfilteredRequest = payload.unfilteredRequest,
+            isExporting = isExporting,
+            onDismiss = { exportSheetPayload = null },
+            onSaveToDevice = ::launchSaveToDevice,
+            onShareFile = ::launchShareFile
         )
     }
 }
