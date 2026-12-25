@@ -24,8 +24,8 @@ val OnestFamily = FontFamily(
     Font(R.font.onest_extrabold, FontWeight.ExtraBold)
 )
 
-// Ubah ke PlusJakartaSansFamily jika ingin kembali ke Plus Jakarta Sans
-val NiteniSansFamily = OnestFamily
+// Gunakan Plus Jakarta Sans sebagai font utama aplikasi
+val NiteniSansFamily = PlusJakartaSansFamily
 
 val NiteniTypography = Typography(
     displaySmall = TextStyle(

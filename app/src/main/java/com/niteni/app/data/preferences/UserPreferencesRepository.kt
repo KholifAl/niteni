@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 
 data class UserPreferences(
     val userName: String = "",
+    val hasCompletedOnboarding: Boolean = false,
     val profilePhotoPath: String? = null,
     val profilePhotoVersion: Long = 0L,
     val isPrivacyMode: Boolean = false,
@@ -38,8 +39,12 @@ class UserPreferencesRepository(context: Context) {
         val backupMillisRaw = prefs.getLong(KEY_LAST_BACKUP_MILLIS, -1L)
         val lastBackup = if (backupMillisRaw > 0L) backupMillisRaw else null
 
+        val savedUserName = prefs.getString(KEY_USER_NAME, "") ?: ""
+        val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false) || savedUserName.isNotBlank()
+
         return UserPreferences(
-            userName = prefs.getString(KEY_USER_NAME, "") ?: "",
+            userName = savedUserName,
+            hasCompletedOnboarding = onboardingDone,
             profilePhotoPath = prefs.getString(KEY_PROFILE_PHOTO_PATH, null)?.takeIf { it.isNotBlank() },
             profilePhotoVersion = prefs.getLong(KEY_PROFILE_PHOTO_VERSION, 0L),
             isPrivacyMode = prefs.getBoolean(KEY_PRIVACY_MODE, false),
@@ -55,6 +60,20 @@ class UserPreferencesRepository(context: Context) {
         val clean = name.trim().take(32)
         prefs.edit().putString(KEY_USER_NAME, clean).apply()
         _preferences.update { it.copy(userName = clean) }
+    }
+
+    fun completeOnboarding(name: String) {
+        val clean = name.trim().take(32)
+        prefs.edit()
+            .putString(KEY_USER_NAME, clean)
+            .putBoolean(KEY_ONBOARDING_COMPLETED, true)
+            .apply()
+        _preferences.update {
+            it.copy(
+                userName = clean,
+                hasCompletedOnboarding = true
+            )
+        }
     }
 
     fun setProfilePhoto(path: String?) {
@@ -114,6 +133,7 @@ class UserPreferencesRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "niteni_user_prefs"
         private const val KEY_USER_NAME = "user_name"
+        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_PROFILE_PHOTO_PATH = "profile_photo_path"
         private const val KEY_PROFILE_PHOTO_VERSION = "profile_photo_version"
         private const val KEY_PRIVACY_MODE = "privacy_mode"

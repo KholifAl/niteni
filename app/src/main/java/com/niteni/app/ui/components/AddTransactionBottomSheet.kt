@@ -398,7 +398,11 @@ fun AddTransactionBottomSheet(
                 singleLine = true,
                 placeholder = {
                     Text(
-                        text = "Ketik kategori baru atau pilih di bawah",
+                        text = if (categoriesForType.isEmpty()) {
+                            "Ketik nama kategori (contoh: Makan, Gaji)"
+                        } else {
+                            "Ketik kategori baru atau pilih di bawah"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = NiteniInkMuted
                     )

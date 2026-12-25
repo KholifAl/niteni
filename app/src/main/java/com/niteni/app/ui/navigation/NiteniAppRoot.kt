@@ -6,10 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,6 +78,7 @@ import com.niteni.app.ui.screens.CategoryDetailScreen
 import com.niteni.app.ui.screens.CategoryManagementScreen
 import com.niteni.app.ui.screens.DashboardScreen
 import com.niteni.app.ui.screens.ExportReportScreen
+import com.niteni.app.ui.screens.OnboardingScreen
 import com.niteni.app.ui.screens.SettingsScreen
 import com.niteni.app.ui.theme.NiteniBorder
 import com.niteni.app.ui.theme.NiteniCanvas
@@ -526,6 +529,41 @@ fun NiteniAppRoot(
         currentRoute == NiteniRoutes.ANALYTICS ||
         currentRoute?.startsWith("category_detail") == true
 
+    AnimatedContent(
+        targetState = userPreferences.hasCompletedOnboarding,
+        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(220)) },
+        label = "onboardingTransition"
+    ) { hasCompletedOnboarding ->
+        if (!hasCompletedOnboarding) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = NiteniCanvas,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+            ) { innerPadding ->
+                OnboardingScreen(
+                    profilePhotoPath = userPreferences.profilePhotoPath,
+                    profilePhotoVersion = userPreferences.profilePhotoVersion,
+                    onPickProfilePhoto = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onRemoveProfilePhoto = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                ProfilePhotoStorage.deleteProfilePhoto(context)
+                            }
+                            viewModel.updateProfilePhoto(null)
+                            snackbarHostState.showSnackbar("Foto profil dihapus")
+                        }
+                    },
+                    onComplete = { name ->
+                        viewModel.completeOnboarding(name)
+                    },
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+        } else {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = NiteniCanvas,
@@ -1002,6 +1040,8 @@ fun NiteniAppRoot(
                 viewModel.deleteTransaction(txId)
             }
         )
+    }
+        }
     }
 }
 

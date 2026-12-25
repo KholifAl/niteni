@@ -4,7 +4,10 @@ import com.niteni.app.data.local.entity.CategoryEntity
 import com.niteni.app.data.local.entity.TransactionEntity
 import com.niteni.app.data.local.entity.TransactionType
 import com.niteni.app.data.local.entity.TransactionWithCategory
+import com.niteni.app.data.local.NiteniDatabaseSeeder
 import com.niteni.app.data.preferences.UserPreferences
+import com.niteni.app.ui.theme.NiteniSansFamily
+import com.niteni.app.ui.theme.PlusJakartaSansFamily
 import com.niteni.app.util.BackupCategoryRecord
 import com.niteni.app.util.BackupTransactionRecord
 import com.niteni.app.util.CurrencyFormatter
@@ -13,6 +16,7 @@ import com.niteni.app.util.GoogleDriveBackupClient
 import com.niteni.app.util.NiteniBackupManager
 import com.niteni.app.util.NiteniBackupPayload
 import com.niteni.app.util.TransactionSearchMatcher
+import com.niteni.app.util.UserInitialsFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -201,7 +205,30 @@ class NiteniNewFeaturesTest {
     fun userPreferences_defaultsKeepQuickActionsOffAndDriveDisconnected() {
         val prefs = UserPreferences()
         assertFalse(prefs.showQuickActions)
+        assertFalse(prefs.hasCompletedOnboarding)
+        assertEquals("", prefs.userName)
+        assertNull(prefs.profilePhotoPath)
         assertNull(prefs.connectedDriveEmail)
         assertNull(prefs.connectedDriveName)
+    }
+
+    @Test
+    fun userInitialsFormatter_extractsUppercaseInitialsSafely() {
+        assertEquals("N", UserInitialsFormatter.fromName(""))
+        assertEquals("N", UserInitialsFormatter.fromName("   "))
+        assertEquals("B", UserInitialsFormatter.fromName("Budi"))
+        assertEquals("BS", UserInitialsFormatter.fromName("budi santoso"))
+        assertEquals("SN", UserInitialsFormatter.fromName("  Siti   Nur  Haliza  "))
+        assertEquals("A", UserInitialsFormatter.fromName("@andi"))
+    }
+
+    @Test
+    fun databaseSeeder_hasNoDefaultTemplateCategories() {
+        assertTrue(NiteniDatabaseSeeder.defaultCategories().isEmpty())
+    }
+
+    @Test
+    fun typography_usesPlusJakartaSansFamily() {
+        assertEquals(PlusJakartaSansFamily, NiteniSansFamily)
     }
 }

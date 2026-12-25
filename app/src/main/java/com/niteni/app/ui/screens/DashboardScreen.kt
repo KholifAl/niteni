@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -46,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.niteni.app.R
 import com.niteni.app.data.local.entity.TransactionType
@@ -137,7 +139,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = greetingText,
                             style = MaterialTheme.typography.bodySmall,
@@ -146,13 +148,18 @@ fun DashboardScreen(
                         Text(
                             text = "Halo, ${state.userName.trim().ifBlank { "Niteni" }}",
                             style = MaterialTheme.typography.headlineLarge,
-                            color = NiteniInk
+                            color = NiteniInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    Spacer(modifier = Modifier.width(12.dp))
 
                     UserAvatarBadge(
                         photoPath = state.profilePhotoPath,
                         photoVersion = state.profilePhotoVersion,
+                        userName = state.userName,
                         size = 46.dp,
                         onDarkSurface = false,
                         onClick = onProfileClick

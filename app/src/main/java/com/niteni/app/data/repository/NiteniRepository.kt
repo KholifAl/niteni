@@ -188,7 +188,7 @@ class NiteniRepository(
         }
     }
 
-    suspend fun deleteAllData(restoreDefaultCategories: Boolean = true) {
+    suspend fun deleteAllData(restoreDefaultCategories: Boolean = false) {
         database.withTransaction {
             transactionDao.deleteAll()
             categoryDao.deleteAll()

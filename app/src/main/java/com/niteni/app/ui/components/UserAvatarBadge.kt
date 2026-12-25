@@ -6,10 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -19,13 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.niteni.app.R
-import com.niteni.app.ui.theme.NiteniBorder
-import com.niteni.app.ui.theme.NiteniSurface
+import androidx.compose.ui.unit.sp
+import com.niteni.app.ui.theme.NiteniMaroon
+import com.niteni.app.ui.theme.NiteniMaroonSoft
 import com.niteni.app.util.ProfilePhotoStorage
+import com.niteni.app.util.UserInitialsFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -33,6 +35,7 @@ import kotlinx.coroutines.withContext
 fun UserAvatarBadge(
     photoPath: String?,
     photoVersion: Long,
+    userName: String = "",
     size: Dp,
     onDarkSurface: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -49,15 +52,18 @@ fun UserAvatarBadge(
     }
 
     val containerColor = if (onDarkSurface) {
-        Color.White.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.20f)
     } else {
-        NiteniSurface
+        NiteniMaroonSoft
     }
     val borderStroke = if (onDarkSurface) {
-        BorderStroke(1.5.dp, Color.White.copy(alpha = 0.35f))
+        BorderStroke(1.5.dp, Color.White.copy(alpha = 0.42f))
     } else {
-        BorderStroke(1.dp, NiteniBorder)
+        BorderStroke(1.5.dp, NiteniMaroon.copy(alpha = 0.25f))
     }
+    val textColor = if (onDarkSurface) Color.White else NiteniMaroon
+    val initials = UserInitialsFormatter.fromName(userName)
+    val fontSizeSp = (if (initials.length > 1) size.value * 0.34f else size.value * 0.40f).sp
 
     Surface(
         shape = CircleShape,
@@ -84,15 +90,17 @@ fun UserAvatarBadge(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Transparent)
-                    .padding((size.value * 0.18f).dp)
             ) {
-                Image(
-                    painter = painterResource(
-                        id = if (onDarkSurface) R.drawable.logo_niteni_putih else R.drawable.logo_niteni_warna
+                Text(
+                    text = initials,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = fontSizeSp,
+                        lineHeight = fontSizeSp * 1.15f,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
                     ),
-                    contentDescription = "Logo Niteni",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    color = textColor,
+                    maxLines = 1
                 )
             }
         }

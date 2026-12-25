@@ -301,8 +301,7 @@ class NiteniViewModel(
             initialValue = AnalyticsUiState(
                 selectedMonth = YearMonth.now(),
                 monthLabel = DateMetricsCalculator.formatMonthYearId(YearMonth.now()),
-                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode,
-                showQuickActions = userPreferences.preferences.value.showQuickActions
+                isPrivacyMode = userPreferences.preferences.value.isPrivacyMode
             )
         )
 
@@ -334,7 +333,6 @@ class NiteniViewModel(
                 percentageOfMonthType = pct,
                 groupedTransactions = groupTransactionsByDate(categoryTx, today),
                 isPrivacyMode = prefs.isPrivacyMode,
-                showQuickActions = prefs.showQuickActions,
                 isLoading = false
             )
         }
@@ -418,6 +416,10 @@ class NiteniViewModel(
 
     fun updateUserName(name: String) {
         userPreferences.setUserName(name)
+    }
+
+    fun completeOnboarding(name: String) {
+        userPreferences.completeOnboarding(name)
     }
 
     fun updateProfilePhoto(path: String?) {
@@ -527,7 +529,7 @@ class NiteniViewModel(
     }
 
     suspend fun deleteAllData() {
-        repository.deleteAllData(restoreDefaultCategories = true)
+        repository.deleteAllData(restoreDefaultCategories = false)
         userPreferences.setLastBackupMillis(null)
     }
 

@@ -2,6 +2,7 @@ package com.niteni.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,13 +63,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.niteni.app.R
 import com.niteni.app.data.preferences.UserPreferences
-import com.niteni.app.ui.components.MascotMood
-import com.niteni.app.ui.components.NiteniMascot
 import com.niteni.app.ui.components.UserAvatarBadge
 import com.niteni.app.ui.theme.NiteniApricot
 import com.niteni.app.ui.theme.NiteniApricotSoft
@@ -197,6 +199,7 @@ fun SettingsScreen(
                             UserAvatarBadge(
                                 photoPath = userPreferences.profilePhotoPath,
                                 photoVersion = userPreferences.profilePhotoVersion,
+                                userName = userPreferences.userName,
                                 size = 56.dp,
                                 onDarkSurface = true
                             )
@@ -240,13 +243,26 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        NiteniMascot(
-                            mood = MascotMood.HAPPY,
-                            size = 58.dp,
-                            onDarkSurface = true,
-                            isPrivacyMode = userPreferences.isPrivacyMode,
-                            interactive = true
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                            modifier = Modifier.size(54.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(10.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.logo_niteni_putih),
+                                    contentDescription = "Logo Niteni",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -503,7 +519,7 @@ fun SettingsScreen(
                     iconBg = NiteniExpenseSoft,
                     iconTint = NiteniDanger,
                     title = "Hapus Semua Data",
-                    subtitle = "Reset seluruh transaksi ke kondisi awal",
+                    subtitle = "Hapus seluruh transaksi & kategori tersimpan",
                     titleColor = NiteniDanger,
                     onClick = { showDeleteAllDialog = true }
                 )
@@ -698,6 +714,7 @@ private fun EditProfileDialog(
                 UserAvatarBadge(
                     photoPath = photoPath,
                     photoVersion = photoVersion,
+                    userName = nameInput,
                     size = 84.dp,
                     onDarkSurface = false,
                     onClick = onPickPhoto
@@ -763,7 +780,7 @@ private fun EditProfileDialog(
                         singleLine = true,
                         placeholder = {
                             Text(
-                                text = "Kosongkan untuk default \"Niteni\"",
+                                text = "Masukkan nama panggilanmu",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = NiteniInkMuted
                             )
@@ -836,7 +853,7 @@ private fun DeleteAllDataConfirmDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Seluruh $totalTransactionCount catatan transaksi akan dihapus permanen dan kategori dikembalikan ke bawaan awal. Disarankan melakukan Backup JSON terlebih dahulu.",
+                    text = "Seluruh $totalTransactionCount catatan transaksi dan semua kategori akan dihapus permanen. Disarankan melakukan Backup JSON terlebih dahulu.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NiteniInkSecondary
                 )
