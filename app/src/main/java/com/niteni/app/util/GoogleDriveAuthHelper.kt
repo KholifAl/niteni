@@ -2,7 +2,6 @@ package com.niteni.app.util
 
 import android.accounts.Account
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
@@ -19,13 +18,6 @@ object GoogleDriveAuthHelper {
             builder.setAccount(Account(cleanEmail, GOOGLE_ACCOUNT_TYPE))
         }
         return builder.build()
-    }
-
-    fun buildRevokeAccessRequest(accountEmail: String): RevokeAccessRequest {
-        return RevokeAccessRequest.builder()
-            .setAccount(Account(accountEmail.trim(), GOOGLE_ACCOUNT_TYPE))
-            .setScopes(listOf(Scope(GoogleDriveBackupClient.DRIVE_APP_DATA_SCOPE)))
-            .build()
     }
 
     fun mapAuthErrorMessage(throwable: Throwable): String {
